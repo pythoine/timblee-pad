@@ -327,7 +327,7 @@ See `timblee_pad/LICENSE` for the complete license text.
 
 - Timblee Pad: <https://github.com/pythoine/timblee-pad>
 - Issues: <https://github.com/pythoine/timblee-pad/issues>
-- Suite Pythoine: <https://github.com/pythoine>
+- Suite Pythoine: <https://github.com/pythoine/suite>
 - Publisher: <https://github.com/brunonlinespace>
 
 Copyright © 2026 Bruno Machado.

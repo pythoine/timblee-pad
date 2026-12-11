@@ -481,7 +481,7 @@ class ReleaseContractRegressionTests(unittest.TestCase):
         self.assertIn("115 HTML/HTM", readme)
         self.assertIn("screenshot-timblee-launcher.png", readme)
         self.assertIn("screenshot-timblee-editor.png", readme)
-        self.assertIn("- Suite Pythoine: <https://github.com/pythoine>", readme)
+        self.assertIn("- Suite Pythoine: <https://github.com/pythoine/suite>", readme)
         self.assertIn("- Publisher: <https://github.com/brunonlinespace>", readme)
         self.assertFalse((PROGRAM_ROOT / "packaging").exists())
         self.assertFalse((PROGRAM_ROOT / "docs/APPIMAGE_THEMES.md").exists())

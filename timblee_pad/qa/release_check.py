@@ -358,7 +358,7 @@ def main() -> int:
     require(root_readme_text, "screenshot-timblee-editor.png", "root README editor screenshot")
     require(root_readme_text, "- Timblee Pad: <https://github.com/pythoine/timblee-pad>", "root README Timblee link")
     require(root_readme_text, "- Issues: <https://github.com/pythoine/timblee-pad/issues>", "root README Issues link")
-    require(root_readme_text, "- Suite Pythoine: <https://github.com/pythoine>", "root README Suite link")
+    require(root_readme_text, "- Suite Pythoine: <https://github.com/pythoine/suite>", "root README Suite link")
     require(root_readme_text, "- Publisher: <https://github.com/brunonlinespace>", "root README Publisher link")
 
     old_repository = "https://github.com/" + "brunonlinespace/timblee-pad"
