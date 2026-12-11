@@ -102,9 +102,72 @@ class RuntimeLauncherTests(unittest.TestCase):
             self.assertEqual(command.arguments, ("--new-window", str(page)))
             self.assertEqual(command.working_directory, page.parent)
 
+
+    def test_external_editor_prefers_known_editor_before_desktop_association(self) -> None:
+        with tempfile.TemporaryDirectory() as raw_root:
+            root = Path(raw_root)
+            page = root / "index.html"
+            page.write_text("<p>ok</p>", encoding="utf-8")
+            launcher = RuntimeLauncher(self._paths(root))
+
+            def resolve(name: str) -> str | None:
+                return "/usr/bin/kate" if name == "kate" else None
+
+            with (
+                mock.patch.dict(os.environ, {"TIMBLEEPAD_EDITOR": ""}, clear=False),
+                mock.patch.object(launcher, "_resolve_executable", side_effect=resolve),
+                mock.patch.object(launcher, "start_detached", return_value=True) as detached,
+                mock.patch.object(launcher, "_open_desktop_target", return_value=True) as desktop,
+            ):
+                self.assertTrue(launcher.open_in_external_editor(page))
+
+            command = detached.call_args.args[0]
+            self.assertEqual(command.program, "/usr/bin/kate")
+            self.assertEqual(command.arguments, (str(page),))
+            desktop.assert_not_called()
+
+    def test_external_editor_uses_desktop_association_only_as_final_fallback(self) -> None:
+        with tempfile.TemporaryDirectory() as raw_root:
+            root = Path(raw_root)
+            page = root / "index.html"
+            page.write_text("<p>ok</p>", encoding="utf-8")
+            launcher = RuntimeLauncher(self._paths(root))
+            with (
+                mock.patch.dict(os.environ, {"TIMBLEEPAD_EDITOR": ""}, clear=False),
+                mock.patch.object(launcher, "_resolve_executable", return_value=None),
+                mock.patch.object(launcher, "start_detached") as detached,
+                mock.patch.object(launcher, "_open_desktop_target", return_value=True) as desktop,
+            ):
+                self.assertTrue(launcher.open_in_external_editor(page))
+            detached.assert_not_called()
+            desktop.assert_called_once_with(str(page))
+
+    def test_windows_desktop_open_uses_native_startfile(self) -> None:
+        with tempfile.TemporaryDirectory() as raw_root:
+            root = Path(raw_root)
+            page = root / "index.html"
+            page.write_text("<p>ok</p>", encoding="utf-8")
+            launcher = RuntimeLauncher(self._paths(root))
+            with (
+                mock.patch("timblee_pad.runtime_launcher.sys.platform", "win32"),
+                mock.patch.object(os, "startfile", create=True) as startfile,
+                mock.patch.object(launcher, "_desktop_open_command") as linux_opener,
+            ):
+                self.assertTrue(launcher.open_path(page))
+            startfile.assert_called_once_with(str(page.resolve()))
+            linux_opener.assert_not_called()
+
+    def test_about_links_are_routed_through_runtime_launcher(self) -> None:
+        source = (Path(__file__).resolve().parents[2] / "app.py").read_text(encoding="utf-8")
+        self.assertIn("details.setOpenExternalLinks(False)", source)
+        self.assertIn("details.linkActivated.connect(self._open_about_link)", source)
+        self.assertIn("def _open_about_link(self, url: str) -> None:", source)
+        self.assertIn("self.runtime_launcher.open_url(url)", source)
+        self.assertNotIn("details.setOpenExternalLinks(True)", source)
+
     def test_appimage_sanitizer_names_are_present(self) -> None:
         source = (Path(__file__).resolve().parents[2] / "runtime_launcher.py").read_text(encoding="utf-8")
-        for name in ("APPDIR", "APPIMAGE", "PYTHONPATH", "QT_PLUGIN_PATH", "TIMBLEEPAD_APPIMAGE_THEME"):
+        for name in ("APPDIR", "APPIMAGE", "PYTHONPATH", "QT_PLUGIN_PATH"):
             self.assertIn(f'"{name}"', source)
         self.assertIn('APPIMAGE_ORIGINAL_PATH', source)
 

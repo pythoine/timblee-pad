@@ -57,32 +57,6 @@ class RuntimePathsTests(unittest.TestCase):
                 (appdata / "brunonlinespace/SheepyPad/sheepypad.json",),
             )
 
-    def test_appimage_theme_paths_require_both_bundled_styles(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            (root / "timblee_pad").mkdir()
-            appdir = root / "TimbleePad.AppDir"
-            styles = appdir / "usr/share/timbleepad/styles"
-            styles.mkdir(parents=True)
-            dark = styles / "breeze-dark.qss"
-            light = styles / "breeze-light.qss"
-            dark.write_text("QWidget { color: white; }", encoding="utf-8")
-            with patch.dict(os.environ, {"APPDIR": str(appdir)}, clear=True):
-                self.assertEqual(RuntimePaths.detect(root / "main.py").appimage_theme_paths, {})
-                light.write_text("QWidget { color: black; }", encoding="utf-8")
-                self.assertEqual(
-                    RuntimePaths.detect(root / "main.py").appimage_theme_paths,
-                    {"dark": dark, "light": light},
-                )
-
-    def test_source_runtime_does_not_expose_appimage_themes(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            (root / "timblee_pad").mkdir()
-            with patch.dict(os.environ, {}, clear=True):
-                paths = RuntimePaths.detect(root / "main.py")
-            self.assertFalse(paths.running_as_appimage)
-            self.assertEqual(paths.appimage_theme_paths, {})
 
 
 if __name__ == "__main__":

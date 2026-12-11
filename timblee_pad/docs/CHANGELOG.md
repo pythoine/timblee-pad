@@ -1,5 +1,59 @@
 # Changelog
 
+## 0.3.0 — housekeeping promotion
+
+- Port the Nuxpad-style dynamic Keyboard Shortcuts dialog while preserving native Qt styling.
+- Relabel About `Preferences:` to `Configuration:`.
+- Correct the Default New Document native form expansion regression.
+- Point Help → Documentation / F1 to the public source-root `README.md`.
+- Preserve the 0.2.9 Universal Technical Standards corrections and all other established functionality.
+
+## 0.2.9 — Universal Technical Standards corrective
+
+- Consolidated About publisher attribution and relabelled View → App Drag-and-Drop.
+- Canonicalised source-manifest paths and hardened manifest verification.
+- Split stable desktop and AppStream identities into `desktop_id` / `appstream_id`.
+- Removed the obsolete factory-provided AppImage QSS/theme integration without transplanting factory styles into source.
+
+## 0.2.8 — repository/README reconciliation and per-app packaging retirement
+
+- Migrate Timblee Pad repository links from the former publisher repository to `github.com/pythoine/timblee-pad` without changing other application identity metadata.
+- Reconcile the public README HTML Library count to 115 and add the approved Timblee launcher/editor screenshots from `pythoine/.github`.
+- Set the public README Links section to Timblee Pad, Issues, Suite Pythoine and Publisher.
+- Remove the per-application AppImage/PyInstaller packaging tree and its package-only documentation and QA contracts; source/runtime behaviour is otherwise unchanged.
+
+## 0.2.7 — hardening and audit closure
+
+- Rejected persisted custom templates containing more than one `[[cursor]]` marker.
+- Corrected custom-tag favourite import classification to use actual CSS/XML catalogue keys, preserving colon-containing custom HTML tags.
+- Added `<selectedcontent>` additively, taking the HTML Library from 114 to 115 built-ins without changing prior entries.
+- Removed two confirmed unused imports from `app.py` while retaining their source definitions.
+- Made current-state security and asset notes version-neutral and added focused closure regressions.
+
+## 0.2.6 — external-launch correctness
+
+- Prefer the explicit editor override and known graphical editors before falling back to the desktop file association.
+- Route About-dialog links through the shared RuntimeLauncher.
+- Add native Windows shell-association opening while preserving the sanitised Linux xdg-open/gio path.
+- Retain HTTP/HTTPS-only URL opening and add focused regression coverage for the corrected launch contracts.
+- No Library, Templates, Preview-server, routing, theme, editor, file-safety, dependency, branding, layout, document-profile, or SVG-policy changes.
+
+## 0.2.5 — embedded-tool completeness
+
+- Enable Properties for unsaved active documents while retaining saved-file gating for path-dependent file actions.
+- Restore a coherent startup state after an initial-file load failure.
+- Make Templates and Template Manager follow the active document type or Start-screen type selection.
+- Add the existing Esc / Clear Search binding to the Keyboard Shortcuts dialog.
+- No routing, Library-content, Preview, external-launch, theme, file-safety, dependency, branding, layout, document-profile, or SVG-policy changes.
+
+## 0.2.4 — routing and metadata truthfulness
+
+- Synchronize Suite Pythoine routing with Timblee Pad's existing HTML/HTM/CSS/XML/XSD/XSL/XSLT document profiles.
+- Replace the stale HTML/HTM/CSS-only Suite QA rule with a document-profile-derived cross-check.
+- Add `application/xslt+xml` to Linux desktop and AppStream routing.
+- Extend AppImage validation to require XSLT routing while continuing to reject standalone SVG document MIME registration.
+- No editor, Library, Templates, Preview, theme, shortcut, layout, file-handling, dependency, branding, document-type or runtime behavior changes.
+
 ## 0.2.3 — root README filename correction
 
 - Rename the locked public source-root file from `README` to `README.md`.

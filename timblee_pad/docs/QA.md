@@ -1,4 +1,4 @@
-# Timblee Pad 0.2.3 QA
+# Timblee Pad 0.3.0 QA
 
 Run automated QA first:
 
@@ -6,7 +6,7 @@ Run automated QA first:
 timblee_pad/qa/run-qa.sh
 ```
 
-## Fedora GUI smoke tests
+## GUI smoke tests
 
 1. File-less Always Ask launch: confirm **Start a Document** appears in the normal workspace. In all four saved layouts, Find remains visible in the configured location but disabled; Edit commands remain visible but disabled.
 2. Create/open a document and confirm Find/Edit enable without moving. Verify View Only still leaves Copy, Select All and Go To Line available while mutating commands are disabled.
@@ -24,12 +24,18 @@ timblee_pad/qa/run-qa.sh
 14. Re-test Inline Top/Bottom: Find stays inline in the toolbar and sidebar placement remains unchanged.
 15. Toggle **Dark Editor** off/on and verify matching light/dark syntax palettes.
 16. Preview saved HTML and XML through localhost; CSS Preview remains disabled.
-17. Re-test templates, favourites, HTML custom tags/import/export, drag/drop modes, safe save/external-change prompts and AppImage dark/light/system theme smoke matrix.
+17. Re-test templates, favourites, HTML custom tags/import/export, drag/drop modes and safe save/external-change prompts.
 
-## Packaging
+## Release contract
 
-- `python main.py --version` → `Timblee Pad 0.2.3`.
+- `python main.py --version` → `Timblee Pad 0.3.0`.
 - Portable source root contains `README.md`, `main.py`, `suite-pythoine-component.json` and `timblee_pad/`.
-- Desktop/AppStream MIME scope is HTML, CSS and XML only; no SVG document MIME.
-- AppImage builder remains non-privileged and WebEngine-free.
-- Final AppImage runs default/dark/light/system GUI + version smoke matrix on Fedora.
+- `suite-pythoine-component.json` routing matches the HTML/CSS/XML-family document profiles.
+- No per-application AppImage or Windows packaging directory is present.
+
+## Inherited Universal Technical Standards checks
+
+- `SOURCE_MANIFEST.sha256` must use canonical source-root-relative POSIX paths and complete tree coverage.
+- `desktop_id` is `timbleepad`; `appstream_id` is `io.github.brunonlinespace.timbleepad`.
+- App runtime must contain no factory-provided Breeze QSS lookup, `TIMBLEEPAD_APPIMAGE_THEME`, or `--appimage-theme` dependency.
+- `python -S main.py --version` from outside the source root must print exactly `Timblee Pad 0.3.0`.

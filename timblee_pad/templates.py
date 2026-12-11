@@ -84,6 +84,7 @@ def normalise_custom_templates(raw: object) -> list[TemplateSpec]:
             or len(name) > MAX_TEMPLATE_NAME
             or not isinstance(content, str)
             or len(content) > MAX_TEMPLATE_CHARACTERS
+            or content.count(CURSOR_MARKER) > 1
         ):
             continue
         seen.add(template_id)

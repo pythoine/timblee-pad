@@ -1,26 +1,31 @@
 {
   "id": "timblee-pad",
   "name": "Timblee Pad",
-  "description": "A lightweight HTML and CSS editor.",
+  "description": "A lightweight HTML, CSS and XML source editor.",
   "component_kind": "editor",
   "extensions": [
     ".html",
     ".htm",
-    ".css"
+    ".css",
+    ".xml",
+    ".xsd",
+    ".xsl",
+    ".xslt"
   ],
   "portable_command": [
     "main.py"
   ],
   "icon": "timblee_pad/assets/icons/timbleepad.png",
-  "version": "0.2.3",
+  "version": "0.3.0",
   "publisher": "brunonlinespace",
-  "repository": "https://github.com/brunonlinespace/timblee-pad",
-  "desktop_id": "io.github.brunonlinespace.timbleepad",
+  "repository": "https://github.com/pythoine/timblee-pad",
+  "desktop_id": "timbleepad",
   "tagline": "Friendly. Fast. Focused.",
   "publisher_id": "brunonlinespace",
   "capabilities": {
     "routing": true,
     "open": true,
     "create": true
-  }
+  },
+  "appstream_id": "io.github.brunonlinespace.timbleepad"
 }

@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://github.com/brunonlinespace/timblee-pad">
+  <a href="https://github.com/pythoine/timblee-pad">
     <img
       src="timblee_pad/assets/icons/timbleepad.png"
       alt="Timblee Pad"
@@ -14,15 +14,20 @@
 
 Timblee Pad is a lightweight standalone source editor for HTML, CSS and XML-family files. It edits ordinary source files directly and adds language-aware highlighting, indentation, templates, a reusable insertion Library, and focused browser preview without introducing a project database, embedded browser engine, language server, validator, or linter.
 
-Current release: **0.2.3**
+Current release: **0.3.0**
 
-Repository: <https://github.com/brunonlinespace/timblee-pad>
+Repository: <https://github.com/pythoine/timblee-pad>
 
 ## What Timblee Pad is
 
 Timblee Pad is designed for people who want a focused desktop editor for web and markup source without the weight of a full IDE or browser-based development environment.
 
 The source file is always authoritative. Timblee uses document profiles to select syntax highlighting, indentation, Library content, templates, closing-tag behavior, and Preview availability while preserving the document as ordinary text.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/pythoine/.github/main/screenshots/timblee-pad/screenshot-timblee-launcher.png" alt="Launcher" width="400"/>
+  <img src="https://raw.githubusercontent.com/pythoine/.github/main/screenshots/timblee-pad/screenshot-timblee-editor.png" alt="Editor" width="400"/>
+</p>
 
 Supported filename extensions are:
 
@@ -42,16 +47,15 @@ Timblee deliberately does not treat SVG as a standalone document type. Inline SV
 - Four persistent **toolbar / Find layouts** with Inline and Split arrangements.
 - Start-screen **Start a Document** workflow with document type, templates, and configurable New defaults.
 - Main **Find** field plus Find Next/Previous, Replace, and match navigation.
-- Language-aware **Library** with 114 HTML/HTM, 148 CSS, and 94 XML-family built-ins.
+- Language-aware **Library** with 115 HTML/HTM, 148 CSS, and 94 XML-family built-ins.
 - Library **Favourites**, custom HTML tags, bounded import/export, and left/right/floating placement.
 - Built-in and bounded custom **document templates** with optional initial-caret placement.
 - **Preview in default browser** for saved HTML and XML through a loopback-only HTTP server.
 - Safe Save / Save As, Duplicate, Rename, Delete, Open in External Editor, and Open Containing Folder workflows.
 - Preservation of detected **encoding, BOM, and predominant line endings** when saving.
 - External-change detection and guarded, atomic/no-clobber file replacement.
-- Configurable **File Drag and Drop** behavior for the active window or a new window.
+- Configurable **App Drag-and-Drop** behavior for the active window or a new window.
 - Native/global application menu plus optional toolbar menu buttons through **Menu Only**.
-- AppImage-only Dark / Light / System shell themes, independent from **Dark Editor**.
 - **Keyboard Shortcuts** reference, bundled documentation, GitHub and issue links.
 - No Node/npm, JavaScript runtime, language server, validator/linter engine, Qt WebEngine, PDF stack, or printing subsystem.
 
@@ -123,7 +127,7 @@ The **Library** is Timblee Pad's reusable insertion surface and changes with the
 
 Current built-in catalogues contain:
 
-- **114 HTML/HTM entries**, covering the current non-obsolete HTML element set plus useful inline SVG/MathML roots;
+- **115 HTML/HTM entries**, covering the current non-obsolete HTML element set plus useful inline SVG/MathML roots;
 - **148 CSS entries**, spanning selectors, layout, sizing, positioning, box model, typography, colour/media, transforms, animation, responsive/container queries, at-rules, variables, interaction, scrolling, tables, and practical patterns;
 - **94 XML-family entries**, covering generic XML, document/DTD/entity helpers, XML Schema (XSD), and XSLT constructs.
 
@@ -192,9 +196,9 @@ Ordinary saves use a synchronized temporary file followed by guarded replacement
 
 The File menu also provides **Duplicate File**, **Rename**, **Delete File**, **Open in External Editor**, and **Open Containing Folder** workflows.
 
-## File Drag and Drop
+## App Drag-and-Drop
 
-**View → File Drag and Drop** provides two persistent behaviors:
+**View → App Drag-and-Drop** provides two persistent behaviors:
 
 - **Opens on Active Window**; or
 - **Opens on New Window**.
@@ -203,19 +207,9 @@ Dropped files still pass through Timblee Pad's normal supported-extension and fi
 
 ## Appearance
 
-The editor canvas and the AppImage shell are intentionally separate choices.
-
 **View → Dark Editor** is enabled by default and switches the editor canvas, line-number gutter, selections, search highlighting, and HTML/CSS/XML syntax palette between matching dark and light schemes.
 
-The Linux AppImage additionally includes lightweight bundled shell themes. **View → Dark Mode** is available in the packaged AppImage, while one-launch overrides support:
-
-```bash
-./Timblee-Pad-0.2.3-x86_64.AppImage --appimage-theme=dark
-./Timblee-Pad-0.2.3-x86_64.AppImage --appimage-theme=light
-./Timblee-Pad-0.2.3-x86_64.AppImage --appimage-theme=system
-```
-
-The source-portable form otherwise follows the host Qt appearance.
+The source-portable application otherwise follows the host Qt appearance.
 
 ## Useful keyboard shortcuts
 
@@ -285,35 +279,6 @@ python3 main.py data.xml
 
 Multiple supported paths supplied on the command line open in independent Timblee Pad windows.
 
-## Building the AppImage
-
-The Fedora AppImage builder is included in the source tree:
-
-```bash
-bash timblee_pad/packaging/fedora/build-appimage.sh
-```
-
-The current builder is designed for native **x86_64** and **aarch64** Fedora hosts and is validated for **Fedora 43/44**. It is deliberately non-privileged: it does not install host packages or invoke privilege-elevation helpers.
-
-The builder creates an isolated Python environment, runs Timblee Pad QA, freezes the application with PyInstaller, assembles and validates the AppDir, verifies the fixed application identity and metadata, exercises default/dark/light/system GUI and exact-version smoke tests, resolves appimagetool under the hardened packaging policy, and records release provenance.
-
-Expected outputs beneath `timblee_pad/dist/` include:
-
-```text
-Timblee-Pad-0.2.3-<arch>.AppImage
-Timblee-Pad-0.2.3-<arch>.AppImage.sha256
-Timblee-Pad-0.2.3-<arch>.build-info.txt
-Timblee-Pad-0.2.3-<arch>.build-python-lock.txt
-```
-
-Do not normally run the builder with `sudo` or as root.
-
-A finished AppImage can additionally be exercised with:
-
-```bash
-bash timblee_pad/packaging/fedora/test-appimage.sh
-```
-
 ## Validation
 
 Run the authoritative source-release gate with:
@@ -322,9 +287,7 @@ Run the authoritative source-release gate with:
 bash timblee_pad/qa/run-qa.sh
 ```
 
-The retained QA covers application identity, supported HTML/CSS/XML scope, the deliberate absence of SVG document routing and pseudo-validation, editor and Start-screen state, Library catalogues and favourites, templates, layout/sidebar behavior, file shortcuts, safe file workflows, localhost Preview, bundled assets, AppImage metadata/theme contracts, Suite Pythoine component metadata, and source-manifest integrity.
-
-The Fedora AppImage builder adds final packaged-runtime GUI and theme smoke checks.
+The retained QA covers application identity, supported HTML/CSS/XML scope, the deliberate absence of SVG document routing and pseudo-validation, editor and Start-screen state, Library catalogues and favourites, templates, layout/sidebar behavior, file shortcuts, safe file workflows, localhost Preview, bundled assets, Suite Pythoine component metadata, and source-manifest integrity.
 
 ## Configuration
 
@@ -342,7 +305,7 @@ Windows:
 %APPDATA%\brunonlinespace\TimbleePad\timbleepad.json
 ```
 
-Preferences include interface layout, menu presentation, word wrap, line numbers, status-bar visibility, Library placement/favourites, New-document defaults, custom templates/tags, drag-and-drop behavior, editor palette/font, and the AppImage theme choice where applicable.
+Preferences include interface layout, menu presentation, word wrap, line numbers, status-bar visibility, Library placement/favourites, New-document defaults, custom templates/tags, drag-and-drop behavior, editor palette/font.
 
 Source documents remain ordinary HTML, CSS, or XML-family files and are never embedded into the configuration.
 
@@ -362,8 +325,9 @@ See `timblee_pad/LICENSE` for the complete license text.
 
 ## Links
 
-- Timblee Pad: <https://github.com/brunonlinespace/timblee-pad>
-- Issues: <https://github.com/brunonlinespace/timblee-pad/issues>
-- GitHub profile: <https://github.com/brunonlinespace/>
+- Timblee Pad: <https://github.com/pythoine/timblee-pad>
+- Issues: <https://github.com/pythoine/timblee-pad/issues>
+- Suite Pythoine: <https://github.com/pythoine>
+- Publisher: <https://github.com/brunonlinespace>
 
 Copyright © 2026 Bruno Machado.

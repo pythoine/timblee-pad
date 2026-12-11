@@ -1,10 +1,10 @@
-# Timblee Pad 0.2.3
+# Timblee Pad 0.3.0
 
 **A lightweight source editor for HTML, CSS and XML.**
 
 Timblee Pad keeps one plain-text editor and one file-safety layer. Document profiles select highlighting, indentation, Library content, templates and Preview behaviour. It deliberately does not add a browser engine, Node/npm, a language server, a linter, or a document validator.
 
-Repository: https://github.com/brunonlinespace/timblee-pad
+Repository: https://github.com/pythoine/timblee-pad
 
 ## Document types
 
@@ -39,7 +39,7 @@ For **Split** layouts, the Find bar belongs to the editor column only. When the 
 
 The Library follows the active document type:
 
-- HTML: 114 built-ins covering the current non-obsolete HTML element set plus inline SVG/MathML roots, while preserving every previous built-in tag.
+- HTML: 115 built-ins covering the current non-obsolete HTML element set plus inline SVG/MathML roots, while preserving every previous built-in tag.
 - CSS: 148 built-ins spanning selectors, layout, sizing, positioning, box model, typography, colour, media, motion, responsive rules, at-rules, variables, interaction, scrolling, tables and practical patterns.
 - XML: 94 built-ins covering the original generic XML set plus document/DTD/entity helpers, XML Schema (XSD) and XSLT constructs.
 
@@ -78,7 +78,7 @@ Preview uses a small server bound only to `127.0.0.1` and opens an HTTP URL in t
 ## Portable source layout
 
 ```text
-Timblee-Pad-0.2.3-source/
+Timblee-Pad-0.3.0-source/
 ├── README.md
 ├── main.py
 ├── suite-pythoine-component.json
@@ -105,14 +105,6 @@ Release QA:
 
 ```bash
 timblee_pad/qa/run-qa.sh
-```
-
-## AppImage
-
-The Fedora builder remains non-privileged and retains the existing hardened packaging/theme-smoke flow. Expected development output:
-
-```text
-timblee_pad/dist/Timblee-Pad-0.2.3-${ARCH}.AppImage
 ```
 
 ## Preferences

@@ -1,17 +1,30 @@
-# Timblee Pad 0.2.3 — root README filename correction audit
+# Timblee Pad 0.3.0 — housekeeping promotion audit
 
-## Scope
+## Baseline and scope
 
-0.2.3 is based only on Timblee Pad 0.2.2. It corrects the public source-root README filename from `README` to `README.md` and updates only the release/package contracts that reference that root file.
+0.3.0 is based only on canonical Timblee Pad 0.2.9 plus the explicitly requested unissued housekeeping changes. The 0.2.9 Universal Technical Standards corrective remains the technical baseline.
 
-## Locked root README
+## Promoted housekeeping changes
 
-The approved public-facing document now lives at source root as exactly `README.md`. Its content is unchanged from the approved 0.2.2 README except for current-release version references advancing from 0.2.2 to 0.2.3. Future releases must not alter its content other than version-number updates unless an explicit README content change is requested.
+1. **Keyboard Shortcuts dialog:** live QAction-derived inventory, resizable 700×560 native dialog, search/category filtering, alternating rows, and token-based shortcut fuzziness.
+2. **About terminology:** `Preferences:` is relabelled `Configuration:` only.
+3. **Default New Document layout:** native QFormLayout fields expand coherently; no stylesheet or fixed-width workaround is introduced.
+4. **Documentation target:** Help → Documentation / F1 opens the public source-root `README.md`, not `timblee_pad/docs/README.md`.
 
-## Preserved 0.2.2 corrective
+## Preserved contracts
 
-The Sheepy Pad editor-scrolling convergence remains unchanged: global center-on-scroll stays disabled, Go To Line retains explicit centering, and the line-number gutter remains constrained above a visible horizontal scrollbar.
+- Universal source-manifest canonical-path validation remains intact.
+- Stable desktop/AppStream identities remain `timbleepad` / `io.github.brunonlinespace.timbleepad`.
+- No factory-provided QSS/theme dependency is reintroduced.
+- No per-application AppImage/Windows packaging tree is reintroduced.
+- Root public README content changes only for the release version reference.
 
-## QA
+## Source validation executed
 
-The release gate requires the exact root set `README.md`, `main.py`, `suite-pythoine-component.json`, and `timblee_pad/`; requires the Fedora builder to consume and provenance-hash `${PROJECT_ROOT}/README.md`; rejects the stale extensionless root `README`; and retains all existing editor-scrolling regressions.
+- Retained unit/regression suite: **74/74 passed** before packaging.
+- Static release gate: passed before packaging.
+- `python -S main.py --version`: `Timblee Pad 0.3.0`, exit zero.
+- `bash -n timblee_pad/portable/run-timbleepad.sh`: passed.
+- Root `main.py` and portable launcher retain executable mode `0755`.
+
+Fresh-archive validation is required before issue. Native GUI/factory execution is not claimed when PyQt6/the factory environment is unavailable.

@@ -1,4 +1,4 @@
-# Building Timblee Pad 0.2.3
+# Building Timblee Pad 0.3.0
 
 ## Source run
 
@@ -8,7 +8,7 @@ python main.py --version
 python main.py
 ```
 
-Expected version output: `Timblee Pad 0.2.3`.
+Expected version output: `Timblee Pad 0.3.0`.
 
 ## Release checks
 
@@ -16,18 +16,6 @@ Expected version output: `Timblee Pad 0.2.3`.
 timblee_pad/qa/run-qa.sh
 ```
 
-QA checks HTML/CSS/XML scope, absence of SVG document routing and automatic validation claims, Library sidebar drop-down/close behaviour, split editor-column Find placement, no-document Find/Edit state, Preview, portable-root and hardened AppImage contracts.
+QA checks HTML/CSS/XML-family routing (including XSLT), absence of SVG document routing and automatic validation claims, Library sidebar drop-down/close behaviour, split editor-column Find placement, no-document Find/Edit state, Preview and the portable source-root contract.
 
-## Fedora AppImage
-
-Canonical builder: `timblee_pad/packaging/fedora/build-appimage.sh`.
-
-Run without sudo. Fedora 43/44 native x86_64/aarch64 policy, isolated venv, PyInstaller, metadata validation, GUI theme smoke matrix, appimagetool provenance and source-cleanliness checks are retained.
-
-Expected output:
-
-```text
-timblee_pad/dist/Timblee-Pad-0.2.3-${ARCH}.AppImage
-```
-
-No validator/linter dependency, Qt WebEngine, Node or JavaScript runtime is added.
+No per-application AppImage or Windows packaging is supplied in this source tree.

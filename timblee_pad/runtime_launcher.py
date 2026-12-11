@@ -31,7 +31,6 @@ _SANITIZED_VARIABLES = frozenset(
         "PYTHONHOME",
         "PYTHONPATH",
         "PYTHONEXECUTABLE",
-        "TIMBLEEPAD_APPIMAGE_THEME",
         "QT_PLUGIN_PATH",
         "QT_QPA_PLATFORM_PLUGIN_PATH",
         "QML2_IMPORT_PATH",
@@ -101,11 +100,8 @@ class RuntimeLauncher(QObject):
         target = absolute_user_path(path)
         if not target.exists():
             return self._fail(f"The path does not exist: {target}")
-        command = self._desktop_open_command(str(target))
-        if command is None:
-            return self._fail("No host desktop opener was found (xdg-open or gio).")
-        if not self.start_detached(command):
-            return self._fail(f"Could not open '{target}'.")
+        if not self._open_desktop_target(str(target)):
+            return self._fail(f"Could not open '{target}' with the host desktop.")
         return True
 
     def open_url(self, url: str) -> bool:
@@ -113,11 +109,8 @@ class RuntimeLauncher(QObject):
         parsed = urlparse(url)
         if parsed.scheme not in {"http", "https"}:
             return self._fail(f"Unsupported URL: {url}")
-        command = self._desktop_open_command(url)
-        if command is None:
-            return self._fail("No host desktop opener was found (xdg-open or gio).")
-        if not self.start_detached(command):
-            return self._fail(f"Could not open '{url}'.")
+        if not self._open_desktop_target(url):
+            return self._fail(f"Could not open '{url}' with the host desktop.")
         return True
 
     def open_in_external_editor(self, path: str | Path) -> bool:
@@ -143,12 +136,8 @@ class RuntimeLauncher(QObject):
                     if self.start_detached(command):
                         return True
 
-        # A desktop association is the most reliable route for native and
-        # sandboxed graphical editors.
-        desktop = self._desktop_open_command(str(target))
-        if desktop is not None and self.start_detached(desktop):
-            return True
-
+        # Prefer a genuine editor executable before the desktop association.
+        # Timblee itself may own the association for the current source type.
         for executable in (
             "gnome-text-editor",
             "kate",
@@ -166,7 +155,26 @@ class RuntimeLauncher(QObject):
                 if self.start_detached(command):
                     return True
 
+        # Keep the desktop association as a final fallback only.
+        if self._open_desktop_target(str(target)):
+            return True
+
         return self._fail("No graphical editor or desktop file association could be started.")
+
+    def _open_desktop_target(self, target: str) -> bool:
+        """Open a host-side file/folder/URL using the platform association layer."""
+        if sys.platform == "win32":
+            startfile = getattr(os, "startfile", None)
+            if startfile is None:
+                return False
+            try:
+                startfile(target)
+            except OSError:
+                return False
+            return True
+
+        command = self._desktop_open_command(target)
+        return command is not None and self.start_detached(command)
 
     def _desktop_open_command(self, target: str) -> LaunchCommand | None:
         xdg_open = self._resolve_executable("xdg-open")

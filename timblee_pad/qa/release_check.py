@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Static release checks for Timblee Pad 0.2.3 AppImage/portable packaging release."""
+"""Static release checks for Timblee Pad 0.3.0 Universal Technical Standards corrective."""
 
 from __future__ import annotations
 
 import ast
 import hashlib
+import runpy
+import re
 import sys
 from pathlib import Path
 
@@ -93,21 +95,56 @@ def main() -> int:
     require(main_source, "from timblee_pad import APP_NAME, APP_VERSION", "portable launcher")
     require(main_source, "from timblee_pad.app import main as gui_main", "portable launcher")
     require(init_source, 'APP_NAME = "Timblee Pad"', "package identity")
-    require(init_source, 'APP_VERSION = "0.2.3"', "package version")
+    require(init_source, 'APP_VERSION = "0.3.0"', "package version")
     component_path = PROJECT_ROOT / "suite-pythoine-component.json"
     if not component_path.is_file():
         fail("suite-pythoine-component.json is missing")
     import json
     component = json.loads(component_path.read_text(encoding="utf-8"))
-    if component.get("id") != "timblee-pad" or component.get("version") != "0.2.3":
+    if component.get("id") != "timblee-pad" or component.get("version") != "0.3.0":
         fail("Suite component identity/version mismatch")
-    if component.get("extensions") != [".html", ".htm", ".css"]:
-        fail("Suite component routing must remain HTML/HTM/CSS only")
+    profile_namespace = runpy.run_path(str(PROGRAM_ROOT / "document_profiles.py"))
+    expected_component_extensions = [
+        suffix
+        for key in profile_namespace["DOCUMENT_TYPE_ORDER"]
+        for suffix in profile_namespace["DOCUMENT_PROFILES"][key].extensions
+    ]
+    if component.get("extensions") != expected_component_extensions:
+        fail(
+            "Suite component routing does not match Timblee document profiles; "
+            f"found {component.get('extensions')!r}, expected {expected_component_extensions!r}"
+        )
+    if component.get("description") != "A lightweight HTML, CSS and XML source editor.":
+        fail("Suite component description does not match Timblee document scope")
     if component.get("tagline") != "Friendly. Fast. Focused.":
         fail("Suite component tagline mismatch")
+    if component.get("repository") != "https://github.com/pythoine/timblee-pad":
+        fail("Suite component repository mismatch")
+    if component.get("desktop_id") != "timbleepad":
+        fail("Suite desktop_id must preserve the established timbleepad desktop basename")
+    if component.get("appstream_id") != "io.github.brunonlinespace.timbleepad":
+        fail("Suite appstream_id must preserve the established reverse-DNS AppStream identity")
+    for obsolete in (
+        "TIMBLEEPAD_APPIMAGE_THEME",
+        "--appimage-theme",
+        "appimage_theme_paths",
+        "breeze-dark.qss",
+        "breeze-light.qss",
+    ):
+        if obsolete in app_source or obsolete in paths_source:
+            fail(f"obsolete factory/AppImage appearance dependency remains: {obsolete}")
     require(app_source, '<b>Friendly. Fast. Focused.</b>', "Pad-family slogan")
+    require(app_source, "Bruno Machado ", "About publisher attribution")
+    require(app_source, "brunonlinespace</a>)", "About linked publisher handle")
+    forbid(app_source, "https://github.com/brunonlinespace/</a>]<br>", "dedicated About publisher-link line")
     require(app_source, "Celebrating Tim Berners-Lee\'s contribution to the work.", "About tribute sentence")
     require(app_source, 'SUPPORTED_WEB_SUFFIXES = SUPPORTED_SOURCE_SUFFIXES', "document-profile file scope")
+    require(app_source, 'self.properties_action.setEnabled(has_document)', "unsaved-document Properties availability")
+    require(app_source, 'if not self.load_file(initial_file, check_changes=False):', "failed initial-file startup fallback")
+    require(app_source, 'def _template_context_language(self) -> str:', "shared template context helper")
+    require(app_source, 'TemplateManagerDialog(self, self._template_context_language()).exec()', "Template Manager context")
+    require(app_source, 'lambda _index: self._refresh_templates_menu()', "Start-screen Templates context refresh")
+    require(app_source, 'self.clear_search_action = QAction("Clear Search", self)', "live Clear Search action label")
     require(app_source, 'addMenu("&Library")', "Library menu")
     require(app_source, '"Preview in default browser"', "browser preview")
     require(app_source, '"Preview", self.preview_in_default_browser', "compact Preview toolbar button")
@@ -167,7 +204,7 @@ def main() -> int:
     require(app_source, 'self.dark_editor = True', "dark-editor default")
     require(app_source, 'boolean_value("dark_editor", True)', "dark-editor preference load")
     require(app_source, '"dark_editor": self.dark_editor', "dark-editor preference save")
-    require(app_source, 'self.view_menu.addMenu("File Drag and Drop")', "File Drag and Drop submenu")
+    require(app_source, 'self.view_menu.addMenu("App Drag-and-Drop")', "App Drag-and-Drop submenu")
     require(app_source, '"active_window": "Opens on Active Window"', "active-window drag/drop label")
     require(app_source, '"new_window": "Opens on New Window"', "new-window drag/drop label")
     require(app_source, '"tag_library_sidebar_position": self.tag_library_sidebar_position', "sidebar preference")
@@ -182,8 +219,23 @@ def main() -> int:
     require(app_source, 'QKeySequence("Ctrl+Shift+O")', "containing-folder shortcut")
     forbid(app_source, "Ctrl+Alt", "retired Ctrl+Alt shortcuts")
     forbid(app_source, "Ctrl+Delete", "retired Delete File shortcut")
-    require(app_source, "action_label.setTextFormat(Qt.TextFormat.PlainText)", "plain shortcut action labels")
-    require(app_source, "*((TAG_BY_KEY[key].label, shortcut) for key, shortcut in ESSENTIAL_TAGS)", "synchronised Library shortcut labels")
+    shortcut_start = app_source.find("    def _shortcut_catalog(self)")
+    shortcut_end = app_source.find("    def show_about_dialog(self)", shortcut_start)
+    shortcut_block = app_source[shortcut_start:shortcut_end]
+    for fragment, label in (
+        ("Search commands or shortcuts", "shortcut search box"),
+        ('category = QComboBox(dialog)', "native shortcut category combo"),
+        ('QTableWidget(len(rows), 2, dialog)', "dynamic shortcut table"),
+        ('table.setAlternatingRowColors(True)', "native alternating shortcut rows"),
+        ('shortcut_query_matches(query, shortcut_tokens_value)', "fuzzy shortcut filtering"),
+        ('QKeySequence.SequenceFormat.NativeText', "native shortcut text"),
+        ('dialog.resize(700, 560)', "resizable Nuxpad-format shortcut dialog"),
+        ('"Library": collect(self.tags_menu)', "live Library shortcut inventory"),
+        ('"Search": [', "live standalone search shortcut inventory"),
+    ):
+        require(shortcut_block, fragment, label)
+    for forbidden in ("setStyleSheet(", "setFixedSize(", "setFixedWidth(", "setMinimumWidth(980)"):
+        forbid(shortcut_block, forbidden, "non-native/fixed Keyboard Shortcuts styling")
     start_panel_source = app_source[
         app_source.find("    def _show_start_panel(self) -> None:"):
         app_source.find("    def _show_document_workspace", app_source.find("    def _show_start_panel(self) -> None:"))
@@ -203,9 +255,6 @@ def main() -> int:
     require(app_source, "def _show_launch_error", "runtime launch-error handler")
     require(app_source, '"--timbleepad-smoke-test"', "hidden GUI smoke-test switch")
     require(app_source, 'print("GUI smoke test passed.", flush=True)', "GUI smoke-test completion marker")
-    require(app_source, 'requested_smoke_theme = os.environ.get("TIMBLEEPAD_APPIMAGE_THEME"', "GUI theme smoke expected override")
-    require(app_source, 'window.effective_appimage_theme() != requested_smoke_theme', "GUI theme smoke override validation")
-    require(app_source, 'stylesheet_active = bool(application.styleSheet().strip())', "GUI theme smoke stylesheet validation")
     require(editor_source, "class HTMLHighlighter", "HTML highlighter")
     require(editor_source, "class CSSHighlighter", "CSS highlighter")
     require(editor_source, "class XMLHighlighter", "XML highlighter")
@@ -214,7 +263,7 @@ def main() -> int:
     require(tags_source, 'HTML5_TEMPLATE = """<!doctype html>', "HTML5 template")
     require(tags_source, "COMMON_HTML_TAGS:", "HTML tag catalogue")
     require(tags_source, "TAG_CATEGORIES:", "HTML tag categories")
-    for key in ('_tag("abbr"', '_tag("iframe"', '_tag("datalist"', '_tag("search"', '_tag("math"'):
+    for key in ('_tag("abbr"', '_tag("iframe"', '_tag("datalist"', '_tag("search"', '_tag("math"', '_tag("selectedcontent"'):
         require(tags_source, key, "expanded current HTML catalogue")
     for key in ("css:class-rule", "css:responsive-grid", "css:visually-hidden", "xml:doctype", "xml:xsd-schema", "xml:xslt-stylesheet"):
         require(library_source, key, "expanded language-aware Library catalogue")
@@ -226,6 +275,12 @@ def main() -> int:
     require(profiles_source, 'DOCUMENT_TYPE_ORDER = ("html", "css", "xml")', "document type order")
     forbid(profiles_source, '".svg"', "SVG document suffix")
     require(templates_source, 'CURSOR_MARKER = "[[cursor]]"', "template cursor marker")
+    require(templates_source, 'or content.count(CURSOR_MARKER) > 1', "persisted template cursor-marker bound")
+    require(library_source, 'NON_HTML_LIBRARY_KEYS = frozenset(', "catalogue-derived non-HTML favourite keys")
+    require(app_source, 'non_html_favourites = self.favourite_tags & NON_HTML_LIBRARY_KEYS', "catalogue-key favourite classification")
+    forbid(app_source, 'if ":" in key', "colon-based favourite classification")
+    forbid(app_source, '    HTML5_TEMPLATE,\n', "unused app HTML5_TEMPLATE import")
+    forbid(app_source, '    TAG_CATEGORIES,\n', "unused app TAG_CATEGORIES import")
     for template_id in ("html:html5", "css:basic", "xml:basic"):
         require(templates_source, template_id, "built-in template")
     for prefix in ('"css:', '"xml:'):
@@ -271,107 +326,51 @@ def main() -> int:
         forbid(launcher_source, fragment, "host runtime launcher")
     require(launcher_source, 'EDITOR_OVERRIDE_VARIABLE = "TIMBLEEPAD_EDITOR"', "external editor override")
     require(launcher_source, 'parsed.scheme not in {"http", "https"}', "URL scheme guard")
+    require(launcher_source, 'if sys.platform == "win32":', "Windows host-opening branch")
+    require(launcher_source, 'startfile = getattr(os, "startfile", None)', "Windows native association opening")
+    known_editor_index = launcher_source.index('        for executable in (')
+    desktop_fallback_index = launcher_source.index('        # Keep the desktop association as a final fallback only.')
+    if desktop_fallback_index <= known_editor_index:
+        fail("desktop association must remain after known external editors")
+    require(app_source, 'details.setOpenExternalLinks(False)', "About direct-link suppression")
+    require(app_source, 'details.linkActivated.connect(self._open_about_link)', "About RuntimeLauncher routing")
+    require(app_source, 'self.runtime_launcher.open_url(url)', "About URL launcher")
+    forbid(app_source, 'details.setOpenExternalLinks(True)', "direct About external-link handling")
 
     require(paths_source, 'launcher_root / "timblee_pad"', "portable package path")
-    require(paths_source, 'frozen_root / "timblee_pad"', "frozen package path")
     require(paths_source, '"sheepypad" / "sheepypad.json"', "one-time Sheepy preference import")
 
-    desktop = (PROGRAM_ROOT / "packaging/appimage/timbleepad.desktop").read_text(encoding="utf-8")
-    metainfo = (PROGRAM_ROOT / "packaging/appimage/io.github.brunonlinespace.timbleepad.metainfo.xml").read_text(encoding="utf-8")
-    apprun = (PROGRAM_ROOT / "packaging/appimage/AppRun").read_text(encoding="utf-8")
-    build = (PROGRAM_ROOT / "packaging/fedora/build-appimage.sh").read_text(encoding="utf-8")
-    spec = (PROGRAM_ROOT / "packaging/pyinstaller/timbleepad.spec").read_text(encoding="utf-8")
     portable = (PROGRAM_ROOT / "portable/run-timbleepad.sh").read_text(encoding="utf-8")
-    appimage_test = (PROGRAM_ROOT / "packaging/fedora/test-appimage.sh").read_text(encoding="utf-8")
-
-    require(desktop, "Name=Timblee Pad", "desktop identity")
-    require(desktop, "MimeType=text/html;text/css;application/xml;text/xml;", "desktop MIME scope")
-    forbid(desktop + "\n" + metainfo, "image/svg+xml", "SVG document MIME")
-    require(metainfo, "io.github.brunonlinespace.timbleepad", "AppStream ID")
-    require(metainfo, "https://github.com/brunonlinespace/timblee-pad", "AppStream homepage")
-    require(apprun, 'BUNDLE="$APPDIR/usr/lib/timbleepad"', "AppRun bundle path")
-    require(apprun, 'TIMBLEEPAD_APPIMAGE_THEME="dark"', "AppRun theme variable")
-    forbid(apprun.casefold(), "sheepypad", "AppRun")
-    require(build, 'umask 022', "hardened builder umask")
-    require(build, 'PROGRAM_ROOT="${PROJECT_ROOT}/timblee_pad"', "portable build root")
-    require(build, 'DIST_DIR="${OUTPUT_DIR:-${PROGRAM_ROOT}/dist}"', "contained build outputs")
-    require(build, 'APPIMAGE="${DIST_DIR}/Timblee-Pad-${APP_VERSION}-${ARCH}.AppImage"', "AppImage filename")
-    require(build, 'APP_NAME="Timblee Pad"', "builder application identity")
-    require(build, 'APP_ID="timbleepad"', "builder platform identity")
-    require(build, 'x86_64) HOST_ARCH="x86_64"', "x86_64 host architecture")
-    require(build, 'aarch64|arm64) HOST_ARCH="aarch64"', "aarch64 host architecture")
-    require(build, 'check_non_privileged_policy()', "non-privileged builder policy")
-    require(build, 'check_host_prerequisites()', "host prerequisite checks")
-    require(build, 'TIMBLEEPAD_ALLOW_UNSUPPORTED_HOST', "explicit unsupported-host override")
-    require(build, 'bash "$QA_RUNNER"', "canonical nested release QA")
-    require(build, '"$VENV/bin/python" -m pip check', "build environment dependency check")
-    require(build, 'SOURCE_MANIFEST="${PROGRAM_ROOT}/SOURCE_MANIFEST.sha256"', "source manifest build input")
-    require(build, 'COMPONENT_MANIFEST="${PROJECT_ROOT}/suite-pythoine-component.json"', "Suite component manifest build input")
-    require(build, 'ROOT_README="${PROJECT_ROOT}/README.md"', "root README build input")
-    require(build, 'echo "Root README SHA-256: $(sha256sum "$ROOT_README"', "root README build provenance")
-    require(build, 'BUILD_REQUIREMENTS="${PROGRAM_ROOT}/packaging/pyinstaller/build-requirements.txt"', "canonical PyInstaller build requirements")
-    require(build, "validate_build_root()", "guarded AppImage build root")
-    require(build, 'echo "Suite component manifest SHA-256:', "Suite component manifest provenance")
-    require(build, 'PYTHONPYCACHEPREFIX="${BUILD_ROOT}/pycache"', "isolated bytecode compilation")
-    require(build, '"$VENV/bin/python" -m compileall -q', "pre-freeze source compilation")
-    require(build, 'validate_desktop_entry_basic()', "built-in desktop validation")
-    require(build, 'validate_appstream_basic()', "built-in AppStream validation")
-    require(build, 'MimeType=.*text/html;', "HTML desktop validation")
-    require(build, 'MimeType=.*text/css;', "CSS desktop validation")
-    require(build, 'MimeType=.*application/xml;', "XML desktop validation")
-    require(build, 'QT_QPA_PLATFORM=offscreen', "isolated offscreen smoke tests")
-    require(build, 'timeout 30s env', "bounded smoke tests")
-    require(build, 'run_gui_smoke_test()', "real GUI smoke-test harness")
-    require(build, '"$@" --timbleepad-smoke-test', "packaged GUI startup probe")
-    require(build, 'run_gui_smoke_test "AppDir GUI"', "AppDir GUI smoke test")
-    require(build, 'run_gui_smoke_test "AppDir GUI dark-theme"', "AppDir dark GUI theme smoke test")
-    require(build, 'run_gui_smoke_test "AppDir GUI light-theme"', "AppDir light GUI theme smoke test")
-    require(build, 'run_gui_smoke_test "AppDir GUI system-theme"', "AppDir system GUI theme smoke test")
-    require(build, 'run_gui_smoke_test "final AppImage GUI"', "final AppImage GUI smoke test")
-    require(build, 'run_gui_smoke_test "final AppImage GUI dark-theme"', "final dark GUI theme smoke test")
-    require(build, 'run_gui_smoke_test "final AppImage GUI light-theme"', "final light GUI theme smoke test")
-    require(build, 'run_gui_smoke_test "final AppImage GUI system-theme"', "final system GUI theme smoke test")
-    require(build, 'CACHE_DIR="${XDG_CACHE_HOME:-${HOME}/.cache}/timbleepad-appimage-tools"', "persistent appimagetool cache")
-    require(build, 'APPIMAGETOOL_PATH', "appimagetool override")
-    require(build, 'APPIMAGETOOL_SHA256', "appimagetool hash pin")
-    require(build, 'releases/download/continuous/appimagetool-${ARCH}.AppImage', "appimagetool URL")
-    require(build, 'local part="${destination}.part"', "temporary appimagetool download")
-    require(build, 'MAX_TOOL_BYTES=$((200 * 1024 * 1024))', "bounded appimagetool size")
-    require(build, "curl --proto '=https' --tlsv1.2", "HTTPS/TLS appimagetool download")
-    require(build, '--max-time 300', "bounded total appimagetool download time")
-    require(build, '[[ "$magic" == "7f454c46" ]]', "appimagetool ELF validation")
-    require(build, 'TIMBLEEPAD_RELEASE_BUILD=1 requires APPIMAGETOOL_SHA256', "release-mode hash pin requirement")
-    require(build, 'run_version_smoke_test "final AppImage dark-theme"', "final dark-theme smoke test")
-    require(build, 'run_version_smoke_test "final AppImage light-theme"', "final light-theme smoke test")
-    require(build, 'run_version_smoke_test "final AppImage system-theme"', "final system-theme smoke test")
-    require(build, 'clean_source_python_caches()', "source cache cleanup")
-    require(build, 'source_tree_sha256()', "whole-source-tree provenance hash")
-    require(build, 'echo "Source tree SHA-256: $(source_tree_sha256)"', "source tree hash build metadata")
-    require(build, 'echo "SOURCE_MANIFEST.sha256 SHA-256: $(sha256sum "$SOURCE_MANIFEST"', "source manifest provenance")
-    require(build, 'echo "Builder SHA-256: $(sha256sum "$0"', "builder provenance")
-    require(build, 'echo "Fedora release: ${FEDORA_RELEASE}"', "Fedora build provenance")
-    require(build, 'echo "Privilege policy: non-privileged; no sudo/dnf/su/pkexec"', "privilege-policy provenance")
-    forbid(build, "application/pdf", "Timblee desktop/AppStream validation")
-    for forbidden_pdf_probe in ("Qt6Pdf", "QtPdf", "Qt6PrintSupport", "QtPrintSupport"):
-        forbid(build, forbidden_pdf_probe, "Timblee AppImage builder PDF/print probe")
-    forbid(build, 'APP_NAME="Portapad"', "Timblee builder identity")
-    forbid(build, "releases/latest/download", "hardened AppImage builder")
-    require(spec, 'collect_submodules("timblee_pad")', "PyInstaller package")
-    require(spec, '"timblee_pad/assets"', "PyInstaller asset destination")
-    require(spec, '"PyQt6.QtPdf"', "PyInstaller PDF exclusion")
-    require(spec, '"PyQt6.QtPdfWidgets"', "PyInstaller PDF widgets exclusion")
-    require(spec, '"PyQt6.QtPrintSupport"', "PyInstaller print exclusion")
-    forbid(spec, "QtWebEngine", "PyInstaller spec")
     require(portable, '"$SCRIPT_DIR/../.."', "portable helper launcher root")
-    require(appimage_test, 'aarch64|arm64) HOST_ARCH="aarch64"', "native AppImage test architecture")
-    require(appimage_test, 'Timblee-Pad-0.2.3-${ARCH}.AppImage', "architecture-aware AppImage test filename")
-    require(appimage_test, '--timbleepad-smoke-test', "standalone AppImage GUI smoke probe")
+
+    if (PROGRAM_ROOT / "packaging").exists():
+        fail("per-application packaging tree must be absent")
+    if (PROGRAM_ROOT / "docs/APPIMAGE_THEMES.md").exists():
+        fail("per-application AppImage theme packaging document must be absent")
 
     root_readme = PROJECT_ROOT / "README.md"
     if not root_readme.is_file():
         fail("root README is missing")
     root_readme_text = root_readme.read_text(encoding="utf-8")
-    require(root_readme_text, "Current release: **0.2.3**", "root README current release")
+    require(root_readme_text, "Current release: **0.3.0**", "root README current release")
+    require(root_readme_text, "Language-aware **Library** with 115 HTML/HTM", "root README HTML Library count")
+    require(root_readme_text, "screenshot-timblee-launcher.png", "root README launcher screenshot")
+    require(root_readme_text, "screenshot-timblee-editor.png", "root README editor screenshot")
+    require(root_readme_text, "- Timblee Pad: <https://github.com/pythoine/timblee-pad>", "root README Timblee link")
+    require(root_readme_text, "- Issues: <https://github.com/pythoine/timblee-pad/issues>", "root README Issues link")
+    require(root_readme_text, "- Suite Pythoine: <https://github.com/pythoine>", "root README Suite link")
+    require(root_readme_text, "- Publisher: <https://github.com/brunonlinespace>", "root README Publisher link")
+
+    old_repository = "https://github.com/" + "brunonlinespace/timblee-pad"
+    for candidate in [PROJECT_ROOT / "README.md", PROJECT_ROOT / "suite-pythoine-component.json", PROGRAM_ROOT / "app.py", PROGRAM_ROOT / "docs/README.md"]:
+        forbid(candidate.read_text(encoding="utf-8"), old_repository, f"old Timblee repository URL in {candidate.name}")
+
+    security_notes = (PROGRAM_ROOT / "docs/SECURITY_AUDIT.md").read_text(encoding="utf-8")
+    asset_notes = (PROGRAM_ROOT / "docs/ASSET_NOTES.md").read_text(encoding="utf-8")
+    require(security_notes, "# Timblee Pad — security and resilience notes", "version-neutral security notes heading")
+    forbid(security_notes.splitlines()[0], "0.1.1-exp", "stale security notes heading")
+    require(asset_notes, "The current Timblee Pad source uses the approved", "current asset-notes framing")
+    forbid(asset_notes.splitlines()[2] if len(asset_notes.splitlines()) > 2 else asset_notes, "0.1.1-exp1-r1 uses", "stale asset-notes framing")
 
     for required in (
         PROGRAM_ROOT / "docs/README.md",
@@ -381,7 +380,9 @@ def main() -> int:
         PROGRAM_ROOT / "LICENSE",
         PROGRAM_ROOT / "requirements.txt",
         PROGRAM_ROOT / "portable/run-timbleepad.sh",
-        PROGRAM_ROOT / "qa/tests/test_packaging.py",
+        PROGRAM_ROOT / "qa/tests/test_release_contract.py",
+        PROGRAM_ROOT / "qa/tests/test_embedded_tools.py",
+        PROGRAM_ROOT / "qa/tests/test_audit_closure.py",
     ):
         if not required.is_file():
             fail(f"missing release file: {required.relative_to(PROJECT_ROOT)}")
@@ -403,9 +404,8 @@ def main() -> int:
     if hashlib.sha256(official_master.read_bytes()).hexdigest() != official_master_sha256:
         fail("Official Timblee Pad master icon is not the approved 0.1.0-r2 asset")
     source_svg = PROGRAM_ROOT / "assets/icons/timbleepad.svg"
-    appimage_svg = PROGRAM_ROOT / "packaging/appimage/timbleepad.svg"
-    if source_svg.read_bytes() != appimage_svg.read_bytes():
-        fail("Source/AppImage Timblee SVG wrappers must remain byte-identical")
+    if not source_svg.is_file():
+        fail("approved Timblee source SVG wrapper is missing")
 
     if not MANIFEST.is_file():
         fail("timblee_pad/SOURCE_MANIFEST.sha256 is missing")
@@ -417,21 +417,36 @@ def main() -> int:
             digest, relative = raw_line.split("  ", 1)
         except ValueError:
             fail("malformed SOURCE_MANIFEST.sha256 entry")
+        if not re.fullmatch(r"[0-9a-f]{64}", digest):
+            fail(f"invalid SOURCE_MANIFEST.sha256 digest: {digest!r}")
+        candidate = Path(relative)
+        if (
+            not relative
+            or relative.startswith("./")
+            or relative.startswith("/")
+            or "\\" in relative
+            or candidate.is_absolute()
+            or ".." in candidate.parts
+            or candidate.as_posix() != relative
+        ):
+            fail(f"unsafe or ambiguous source-manifest path: {relative!r}")
+        if relative in manifest:
+            fail(f"duplicate source-manifest path: {relative}")
         manifest[relative] = digest
 
     actual_files = manifest_files()
-    actual_names = {f"./{path.relative_to(PROJECT_ROOT).as_posix()}" for path in actual_files}
+    actual_names = {path.relative_to(PROJECT_ROOT).as_posix() for path in actual_files}
     if set(manifest) != actual_names:
         missing = sorted(actual_names - set(manifest))
         extra = sorted(set(manifest) - actual_names)
         fail(f"source manifest file list mismatch; missing={missing[:1]} extra={extra[:1]}")
     for path in actual_files:
-        relative = f"./{path.relative_to(PROJECT_ROOT).as_posix()}"
+        relative = path.relative_to(PROJECT_ROOT).as_posix()
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         if manifest.get(relative) != digest:
             fail(f"source manifest digest mismatch: {relative}")
 
-    print("Timblee Pad 0.2.3 static release checks passed.")
+    print("Timblee Pad 0.3.0 static release checks passed.")
     return 0
 
 

@@ -173,6 +173,7 @@ COMMON_HTML_TAGS: tuple[TagSpec, ...] = (
     _tag("datalist", "Forms", "Suggested values for an input control."),
     _tag("optgroup", "Forms", "Group of options inside a select.", opening='<optgroup label="">'),
     _tag("output", "Forms", "Result produced by a calculation or user action.", opening='<output name="">'),
+    _tag("selectedcontent", "Forms", "Content representing the currently selected option in a customizable select."),
     _tag("slot", "Advanced", "Placeholder inside a web component shadow tree.", opening='<slot name="">'),
     _tag("math", "Graphics", "Inline MathML container."),
 )

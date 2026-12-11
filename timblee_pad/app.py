@@ -34,12 +34,11 @@ from PyQt6.QtGui import (
     QIcon,
     QIntValidator,
     QKeySequence,
-    QPainter,
-    QPalette,
     QPixmap,
     QTextCursor,
 )
 from PyQt6.QtWidgets import (
+    QAbstractItemView,
     QApplication,
     QCheckBox,
     QComboBox,
@@ -64,7 +63,8 @@ from PyQt6.QtWidgets import (
     QStackedWidget,
     QStyle,
     QTabWidget,
-    QStyleFactory,
+    QTableWidget,
+    QTableWidgetItem,
     QToolButton,
     QTextEdit,
     QVBoxLayout,
@@ -81,7 +81,7 @@ from timblee_pad.document_profiles import (
     extension_matches_type,
     profile_for_key,
 )
-from timblee_pad.library_catalog import LibrarySpec, NON_HTML_LIBRARY
+from timblee_pad.library_catalog import LibrarySpec, NON_HTML_LIBRARY, NON_HTML_LIBRARY_KEYS
 from timblee_pad.templates import (
     BUILTIN_TEMPLATES,
     BUILTIN_TEMPLATE_BY_ID,
@@ -98,9 +98,7 @@ from timblee_pad.code_editor import CodeEditor
 from timblee_pad.html_tags import (
     COMMON_HTML_TAGS,
     ESSENTIAL_TAGS,
-    HTML5_TEMPLATE,
     TAG_BY_KEY,
-    TAG_CATEGORIES,
     TagSpec,
     custom_tag,
 )
@@ -137,10 +135,35 @@ MAX_CONFIG_SIZE = 1024 * 1024
 MAX_TAG_COLLECTION_SIZE = 1 * 1024 * 1024
 TAG_COLLECTION_FILTER = "Timblee Pad Tag Collections (*.timbleetags);;JSON Files (*.json);;All Files (*)"
 SUPPORTED_WEB_SUFFIXES = SUPPORTED_SOURCE_SUFFIXES
-GITHUB_URL = "https://github.com/brunonlinespace/timblee-pad"
+GITHUB_URL = "https://github.com/pythoine/timblee-pad"
 ISSUES_URL = f"{GITHUB_URL}/issues"
 WEB_FILE_FILTER = SOURCE_FILE_FILTER
 OPEN_WINDOWS: set["TimbleePadWindow"] = set()
+
+_SHORTCUT_TOKEN_RE = re.compile(r"[a-z0-9]+|[^\w\s+]", re.IGNORECASE)
+_SHORTCUT_TOKEN_ALIASES = {
+    "control": "ctrl",
+    "ctrl": "ctrl",
+    "ctl": "ctrl",
+}
+
+
+def shortcut_tokens(value: str) -> tuple[str, ...]:
+    """Return comparable shortcut tokens without imposing modifier order."""
+    return tuple(
+        _SHORTCUT_TOKEN_ALIASES.get(token, token)
+        for token in _SHORTCUT_TOKEN_RE.findall(value.casefold())
+    )
+
+
+def shortcut_query_matches(
+    query: str, shortcut_tokens_value: tuple[str, ...]
+) -> bool:
+    """Match aliases, optional plus signs and reordered shortcut modifiers."""
+    query_tokens = shortcut_tokens(query)
+    return bool(query_tokens) and all(
+        token in shortcut_tokens_value for token in query_tokens
+    )
 
 
 def app_dialog_title(subject: str) -> str:
@@ -315,11 +338,14 @@ class DefaultNewDocumentDialog(QDialog):
         layout.addWidget(explanation)
 
         form = QFormLayout()
+        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         self.type_combo = QComboBox(self)
+        self.type_combo.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.type_combo.addItem("Always Ask", "ask")
         for key in DOCUMENT_TYPE_ORDER:
             self.type_combo.addItem(profile_for_key(key).label, key)
         self.template_combo = QComboBox(self)
+        self.template_combo.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         form.addRow("Default:", self.type_combo)
         form.addRow("Template:", self.template_combo)
         layout.addLayout(form)
@@ -355,7 +381,7 @@ class DefaultNewDocumentDialog(QDialog):
 class TemplateManagerDialog(QDialog):
     """Edit user template copies while keeping factory templates immutable."""
 
-    def __init__(self, window: "TimbleePadWindow") -> None:
+    def __init__(self, window: "TimbleePadWindow", initial_language: str = "html") -> None:
         super().__init__(window)
         self.window = window
         self.setWindowTitle(app_dialog_title("Templates"))
@@ -403,6 +429,8 @@ class TemplateManagerDialog(QDialog):
         close_box.rejected.connect(self.close)
         layout.addWidget(close_box)
 
+        initial_index = self.language_combo.findData(initial_language)
+        self.language_combo.setCurrentIndex(initial_index if initial_index >= 0 else 0)
         self.language_combo.currentIndexChanged.connect(self.refresh)
         self.template_list.itemSelectionChanged.connect(self._selection_changed)
         self.add_button.clicked.connect(self._add_custom)
@@ -953,26 +981,8 @@ class TimbleePadWindow(QMainWindow):
         self.runtime_launcher.launch_error.connect(self._show_launch_error)
         self.runtime_launcher.status_message.connect(self.show_status)
 
-        self.appimage_theme_files = self.runtime_paths.appimage_theme_paths
-        self.appimage_theme_available = bool(self.appimage_theme_files)
-        requested_theme = os.environ.get(
-            "TIMBLEEPAD_APPIMAGE_THEME",
-            "",
-        ).strip().lower()
-        self.appimage_theme_override = (
-            requested_theme
-            if requested_theme in ("dark", "light", "system")
-            else None
-        )
-
         self.config_file = self.runtime_paths.config_path
         self._load_preferences()
-        if self.appimage_theme_available:
-            self.apply_appimage_theme(
-                self.effective_appimage_theme(),
-                update_actions=False,
-            )
-
         self.resize(940, 650)
         self.setMinimumSize(680, 440)
         self.setAcceptDrops(True)
@@ -984,7 +994,8 @@ class TimbleePadWindow(QMainWindow):
         self._update_edit_action_state()
 
         if initial_file is not None:
-            self.load_file(initial_file, check_changes=False)
+            if not self.load_file(initial_file, check_changes=False):
+                self._handle_startup_without_file()
         else:
             self._handle_startup_without_file()
 
@@ -1008,7 +1019,6 @@ class TimbleePadWindow(QMainWindow):
         self.font_weight = int(QFont.Weight.Normal)
         self.font_italic = False
         self.tab_width_spaces = 4
-        self.appimage_theme = "dark"
         self.auto_close_html_tags = True
         self.favourite_tags: set[str] = set()
         self.custom_tag_names: list[str] = []
@@ -1086,16 +1096,6 @@ class TimbleePadWindow(QMainWindow):
         )
         self.font_italic = boolean_value("font_italic", False)
         self.tab_width_spaces = bounded_int("tab_width_spaces", 4, 1, 16)
-        saved_appimage_theme = str(loaded.get("appimage_theme", "")).lower()
-        if saved_appimage_theme in ("dark", "light"):
-            self.appimage_theme = saved_appimage_theme
-        else:
-            # Import the short-lived boolean preference used by r1-r16.
-            self.appimage_theme = (
-                "dark"
-                if boolean_value("appimage_dark_mode", True)
-                else "light"
-            )
 
         self.auto_close_html_tags = boolean_value("auto_close_html_tags", True)
         favourite_values = loaded.get("favourite_tags", [])
@@ -1148,9 +1148,6 @@ class TimbleePadWindow(QMainWindow):
             "font_weight": self.font_weight,
             "font_italic": self.font_italic,
             "tab_width_spaces": self.tab_width_spaces,
-            # Preserve the AppImage choice even when source/portable mode saves
-            # other preferences; those modes still do not apply or expose it.
-            "appimage_theme": self.appimage_theme,
             "auto_close_html_tags": self.auto_close_html_tags,
             "favourite_tags": sorted(self.favourite_tags),
             "custom_tag_names": list(self.custom_tag_names),
@@ -1383,6 +1380,9 @@ class TimbleePadWindow(QMainWindow):
         self.start_type_combo.currentIndexChanged.connect(
             self._refresh_start_templates
         )
+        self.start_type_combo.currentIndexChanged.connect(
+            lambda _index: self._refresh_templates_menu()
+        )
         self._refresh_start_templates()
 
         centre = QHBoxLayout()
@@ -1495,30 +1495,6 @@ class TimbleePadWindow(QMainWindow):
     ) -> None:
         target.setIcon(self._search_icon(theme_name, fallback))
 
-    @staticmethod
-    def _tint_icon(icon: QIcon, colour: QColor) -> QIcon:
-        """Return a monochrome copy suitable for the selected AppImage chrome."""
-        if icon.isNull():
-            return icon
-
-        tinted_icon = QIcon()
-        for logical_size in (16, 20, 24, 32):
-            pixmap = icon.pixmap(logical_size, logical_size)
-            if pixmap.isNull():
-                continue
-            tinted = QPixmap(pixmap.size())
-            tinted.fill(Qt.GlobalColor.transparent)
-            painter = QPainter(tinted)
-            painter.drawPixmap(0, 0, pixmap)
-            painter.setCompositionMode(
-                QPainter.CompositionMode.CompositionMode_SourceIn
-            )
-            painter.fillRect(tinted.rect(), colour)
-            painter.end()
-            tinted.setDevicePixelRatio(pixmap.devicePixelRatio())
-            tinted_icon.addPixmap(tinted)
-        return tinted_icon if not tinted_icon.isNull() else icon
-
     def _search_icon(
         self,
         theme_name: str,
@@ -1527,12 +1503,6 @@ class TimbleePadWindow(QMainWindow):
         icon = QIcon.fromTheme(theme_name)
         if icon.isNull():
             icon = self.style().standardIcon(fallback)
-        if self.appimage_theme_available:
-            theme = self.effective_appimage_theme()
-            if theme == "dark":
-                return self._tint_icon(icon, QColor("#eff0f1"))
-            if theme == "light":
-                return self._tint_icon(icon, QColor("#232629"))
         return icon
 
     def _refresh_search_icons(self) -> None:
@@ -1726,19 +1696,19 @@ class TimbleePadWindow(QMainWindow):
             QKeySequence("Ctrl+H"),
         )
 
-        self.focus_find_action = QAction(self)
+        self.focus_find_action = QAction("Find", self)
         self.focus_find_action.setShortcut(QKeySequence.StandardKey.Find)
         self.focus_find_action.triggered.connect(self.focus_search)
         self.addAction(self.focus_find_action)
-        self.find_next_action = QAction(self)
+        self.find_next_action = QAction("Next Match", self)
         self.find_next_action.setShortcut(QKeySequence("F3"))
         self.find_next_action.triggered.connect(self.find_next)
         self.addAction(self.find_next_action)
-        self.find_previous_action = QAction(self)
+        self.find_previous_action = QAction("Previous Match", self)
         self.find_previous_action.setShortcut(QKeySequence("Shift+F3"))
         self.find_previous_action.triggered.connect(self.find_previous)
         self.addAction(self.find_previous_action)
-        self.clear_search_action = QAction(self)
+        self.clear_search_action = QAction("Clear Search", self)
         self.clear_search_action.setShortcut(QKeySequence("Esc"))
         self.clear_search_action.triggered.connect(self.clear_search)
         self.addAction(self.clear_search_action)
@@ -1817,7 +1787,7 @@ class TimbleePadWindow(QMainWindow):
             layout_menu.addAction(action)
             self.layout_actions[mode] = action
 
-        behaviour_menu = self.view_menu.addMenu("File Drag and Drop")
+        behaviour_menu = self.view_menu.addMenu("App Drag-and-Drop")
         behaviour_group = QActionGroup(self)
         behaviour_group.setExclusive(True)
         self.drop_behaviour_actions: dict[str, QAction] = {}
@@ -1846,18 +1816,6 @@ class TimbleePadWindow(QMainWindow):
             "turn off for the light editor palette."
         )
 
-        self.appimage_dark_action: QAction | None = None
-        if self.appimage_theme_available:
-            self.appimage_dark_action = self._add_action(
-                self.view_menu,
-                "Dark Mode",
-                self.toggle_appimage_dark_mode,
-                checkable=True,
-            )
-            self.appimage_dark_action.setToolTip(
-                "Use the AppImage-only Breeze-inspired dark theme; "
-                "turn off for light mode."
-            )
         self._add_action(self.view_menu, "Display Font...", self.choose_font)
 
     def _make_tags_menu(self) -> None:
@@ -1948,10 +1906,6 @@ class TimbleePadWindow(QMainWindow):
         self.view_only_action.setChecked(self.view_only)
         self.auto_close_tags_action.setChecked(self.auto_close_html_tags)
         self.dark_editor_action.setChecked(self.dark_editor)
-        if self.appimage_dark_action is not None:
-            self.appimage_dark_action.setChecked(
-                self.effective_appimage_theme() == "dark"
-            )
         for mode, action in self.layout_actions.items():
             action.setChecked(mode == self.layout_mode)
         for position, action in self.tag_library_sidebar_actions.items():
@@ -2267,83 +2221,6 @@ class TimbleePadWindow(QMainWindow):
         self.editor.set_editor_font(selected)
         self._save_preferences()
 
-    def effective_appimage_theme(self) -> str:
-        """Return the one-launch override or the saved AppImage choice."""
-        return self.appimage_theme_override or self.appimage_theme
-
-    def apply_appimage_theme(
-        self,
-        theme: str,
-        *,
-        update_actions: bool = True,
-    ) -> None:
-        """Apply bundled AppImage QSS without changing portable/source builds."""
-        if not self.appimage_theme_available:
-            return
-        if theme not in ("dark", "light", "system"):
-            return
-
-        application = QApplication.instance()
-        if application is None:
-            return
-
-        original_palette = application.property("timbleepad_original_palette")
-        if isinstance(original_palette, QPalette):
-            application.setPalette(original_palette)
-
-        if theme == "system":
-            application.setStyleSheet("")
-            original_style = application.property("timbleepad_original_style")
-            restored_style = (
-                QStyleFactory.create(str(original_style))
-                if original_style
-                else None
-            )
-            if restored_style is not None:
-                application.setStyle(restored_style)
-        else:
-            stylesheet_path = self.appimage_theme_files.get(theme)
-            if stylesheet_path is None:
-                return
-            try:
-                stylesheet = stylesheet_path.read_text(encoding="utf-8")
-            except OSError:
-                return
-            fusion_style = QStyleFactory.create("Fusion")
-            if fusion_style is not None:
-                application.setStyle(fusion_style)
-            application.setStyleSheet(stylesheet)
-
-        for window in tuple(OPEN_WINDOWS):
-            if hasattr(window, "editor"):
-                # AppImage chrome and editor canvas are intentionally separate:
-                # View → Dark Editor owns the editor/syntax palette.
-                window.editor.set_color_scheme(
-                    "dark" if getattr(window, "dark_editor", True) else "light"
-                )
-                window._apply_search_highlights()
-            if update_actions:
-                action = window.appimage_dark_action
-                if action is not None:
-                    action.blockSignals(True)
-                    action.setChecked(theme == "dark")
-                    action.blockSignals(False)
-                window._refresh_search_icons()
-
-    def toggle_appimage_dark_mode(self, checked: bool) -> None:
-        """Switch every AppImage window between bundled dark and light QSS."""
-        if not self.appimage_theme_available:
-            return
-        selected_theme = "dark" if checked else "light"
-
-        # A menu choice takes precedence over a launch-only override.
-        os.environ.pop("TIMBLEEPAD_APPIMAGE_THEME", None)
-        for window in tuple(OPEN_WINDOWS):
-            window.appimage_theme = selected_theme
-            window.appimage_theme_override = None
-        self.apply_appimage_theme(selected_theme)
-        self._save_preferences()
-
     # ------------------------------------------------------------------
     # File handling
     # ------------------------------------------------------------------
@@ -2489,15 +2366,24 @@ class TimbleePadWindow(QMainWindow):
         self._refresh_templates_menu()
         self._refresh_start_templates()
 
+    def _template_context_language(self) -> str:
+        if self.document_active and self.document_type in DOCUMENT_PROFILES:
+            return self.document_type
+        if hasattr(self, "start_type_combo"):
+            language = str(self.start_type_combo.currentData() or "html")
+            if language in DOCUMENT_PROFILES:
+                return language
+        return "html"
+
     def show_template_manager(self) -> None:
-        TemplateManagerDialog(self).exec()
+        TemplateManagerDialog(self, self._template_context_language()).exec()
 
     def _refresh_templates_menu(self) -> None:
         menu = getattr(self, "templates_menu", None)
         if menu is None:
             return
         menu.clear()
-        language = self.document_type if self.document_active else "html"
+        language = self._template_context_language()
         for spec in self.templates_for_language(language):
             action = QAction(spec.name, self)
             action.setToolTip(
@@ -4211,7 +4097,7 @@ class TimbleePadWindow(QMainWindow):
             return False
 
         mode = "merge"
-        non_html_favourites = {key for key in self.favourite_tags if ":" in key}
+        non_html_favourites = self.favourite_tags & NON_HTML_LIBRARY_KEYS
         html_favourites = self.favourite_tags - non_html_favourites
         if self.custom_tag_names or html_favourites:
             dialog = QMessageBox(self)
@@ -4392,8 +4278,8 @@ class TimbleePadWindow(QMainWindow):
     def _update_file_action_state(self) -> None:
         has_document = self.document_active
         has_file = has_document and self.file_path is not None
+        self.properties_action.setEnabled(has_document)
         for action in (
-            self.properties_action,
             self.external_action,
             self.rename_action,
             self.delete_action,
@@ -4598,10 +4484,10 @@ class TimbleePadWindow(QMainWindow):
         dialog.exec()
 
     def _documentation_path(self) -> Path | None:
-        """Locate the bundled README in source, frozen and AppImage modes."""
+        """Locate the public root README in source or bundled runtime layouts."""
         candidates = [
-            self.runtime_paths.package_root / "docs" / "README.md",
-            Path(__file__).resolve().parent / "docs" / "README.md",
+            self.runtime_paths.launcher_root / "README.md",
+            self.runtime_paths.package_root.parent / "README.md",
         ]
         appdir = os.environ.get("APPDIR", "").strip()
         if appdir:
@@ -4619,13 +4505,13 @@ class TimbleePadWindow(QMainWindow):
         return None
 
     def open_documentation(self) -> bool:
-        """Open the bundled README with the host desktop application."""
+        """Open the public Timblee Pad README with the host desktop application."""
         readme = self._documentation_path()
         if readme is None:
             QMessageBox.information(
                 self,
                 app_dialog_title("Documentation"),
-                "The bundled README.md documentation could not be found.",
+                "The public root README.md documentation could not be found.",
             )
             return False
         if self.runtime_launcher.open_path(readme):
@@ -4651,7 +4537,47 @@ class TimbleePadWindow(QMainWindow):
     # Informational dialogs
     # ------------------------------------------------------------------
 
+    def _shortcut_catalog(self) -> dict[str, list[tuple[str, QAction]]]:
+        """Return assigned shortcuts grouped from Timblee's live QAction inventory."""
+
+        def collect(menu: QMenu) -> list[tuple[str, QAction]]:
+            entries: list[tuple[str, QAction]] = []
+            for action in menu.actions():
+                submenu = action.menu()
+                if submenu is not None:
+                    entries.extend(collect(submenu))
+                    continue
+                if action.isSeparator():
+                    continue
+                shortcut = action.shortcut().toString(
+                    QKeySequence.SequenceFormat.NativeText
+                ).strip()
+                if shortcut:
+                    entries.append((action.text(), action))
+            return entries
+
+        return {
+            "File": collect(self.file_menu),
+            "Edit": collect(self.edit_menu),
+            "Search": [
+                (action.text(), action)
+                for action in (
+                    self.focus_find_action,
+                    self.find_next_action,
+                    self.find_previous_action,
+                    self.clear_search_action,
+                )
+                if action.shortcut().toString(
+                    QKeySequence.SequenceFormat.NativeText
+                ).strip()
+            ],
+            "View": collect(self.view_menu),
+            "Library": collect(self.tags_menu),
+            "Help": collect(self.help_menu),
+        }
+
     def show_shortcuts_dialog(self) -> None:
+        """Show the live shortcut inventory with searchable fuzzy filtering."""
         if self.shortcuts_dialog is not None:
             self.shortcuts_dialog.show()
             self.shortcuts_dialog.raise_()
@@ -4659,127 +4585,131 @@ class TimbleePadWindow(QMainWindow):
             return
 
         dialog = QDialog(self)
+        dialog.setObjectName("keyboardShortcutsDialog")
+        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
         dialog.setWindowTitle(app_dialog_title("Keyboard Shortcuts"))
         dialog.setWindowIcon(self.windowIcon())
         dialog.setModal(False)
-        dialog.setMinimumWidth(980)
+        dialog.resize(700, 560)
 
-        layout = QVBoxLayout(dialog)
-        layout.setContentsMargins(18, 16, 18, 14)
-        layout.setSpacing(12)
+        outer = QVBoxLayout(dialog)
+        filter_row = QHBoxLayout()
 
-        columns = QHBoxLayout()
-        columns.setSpacing(22)
-        layout.addLayout(columns)
+        search = QLineEdit(dialog)
+        search.setPlaceholderText("Search commands or shortcuts")
+        search.setClearButtonEnabled(True)
+        search.setAccessibleName("Search keyboard shortcuts")
 
-        left_column = QVBoxLayout()
-        middle_column = QVBoxLayout()
-        right_column = QVBoxLayout()
-        for column in (left_column, middle_column, right_column):
-            column.setSpacing(12)
-            columns.addLayout(column, 1)
+        catalog = self._shortcut_catalog()
+        category = QComboBox(dialog)
+        category.setObjectName("keyboardShortcutsMenu")
+        category.setAccessibleName("Shortcut menu")
+        category.addItems(["All", *catalog.keys()])
+        category.setCurrentIndex(0)
 
-        def add_section(
-            column: QVBoxLayout,
-            title: str,
-            entries: tuple[tuple[str, str], ...],
-        ) -> None:
-            heading = QLabel(f"<b>{title}</b>", dialog)
-            heading.setTextFormat(Qt.TextFormat.RichText)
-            column.addWidget(heading)
+        filter_row.addWidget(search, 1)
+        filter_row.addWidget(QLabel("Menu:", dialog))
+        filter_row.addWidget(category)
+        outer.addLayout(filter_row)
 
-            table = QFormLayout()
-            table.setHorizontalSpacing(18)
-            table.setVerticalSpacing(5)
-            table.setFieldGrowthPolicy(
-                QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow
-            )
-            for action_name, shortcut in entries:
-                action_label = QLabel(dialog)
-                action_label.setTextFormat(Qt.TextFormat.PlainText)
-                action_label.setText(action_name)
-                shortcut_label = QLabel(dialog)
-                shortcut_label.setTextFormat(Qt.TextFormat.PlainText)
-                shortcut_label.setText(shortcut)
-                shortcut_label.setAlignment(
-                    Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+        rows: list[tuple[str, str, str, str, tuple[str, ...]]] = []
+        seen: set[tuple[str, str]] = set()
+        for menu_name, entries in catalog.items():
+            for label, action in entries:
+                shortcut = action.shortcut().toString(
+                    QKeySequence.SequenceFormat.NativeText
                 )
-                table.addRow(action_label, shortcut_label)
-            column.addLayout(table)
+                clean_label = (
+                    label.replace("&", "")
+                    .replace("…", "")
+                    .replace("...", "")
+                    .strip()
+                )
+                if not shortcut or not clean_label or (clean_label, shortcut) in seen:
+                    continue
+                seen.add((clean_label, shortcut))
+                rows.append(
+                    (
+                        menu_name,
+                        clean_label,
+                        shortcut,
+                        clean_label.casefold(),
+                        shortcut_tokens(shortcut),
+                    )
+                )
+        rows.sort(key=lambda row: row[1].casefold())
 
-        add_section(
-            left_column,
-            "Application and Files",
-            (
-                ("New", "Ctrl+N"),
-                ("New Window", "Ctrl+Shift+N"),
-                ("Open", "Ctrl+O"),
-                ("Save", "Ctrl+S"),
-                ("Save As", "Ctrl+Shift+S"),
-                ("Documentation", "F1"),
-                ("Exit", "Ctrl+Q"),
-            ),
-        )
-        add_section(
-            left_column,
-            "More Actions",
-            (
-                ("Open in External Editor", "Ctrl+Shift+E"),
-                ("Rename", "F2"),
-                ("Duplicate File", "Ctrl+Shift+D"),
-                ("Open Containing Folder", "Ctrl+Shift+O"),
-            ),
-        )
-        left_column.addStretch(1)
+        table = QTableWidget(len(rows), 2, dialog)
+        dialog.table = table
+        table.setAlternatingRowColors(True)
+        table.setHorizontalHeaderLabels(["Command", "Shortcut"])
+        table.horizontalHeader().setStretchLastSection(True)
+        table.verticalHeader().setVisible(False)
+        table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        for row_index, (
+            _menu_name,
+            label,
+            shortcut,
+            _label_search,
+            _shortcut_tokens_value,
+        ) in enumerate(rows):
+            table.setItem(row_index, 0, QTableWidgetItem(label))
+            table.setItem(row_index, 1, QTableWidgetItem(shortcut))
+        table.resizeColumnsToContents()
+        outer.addWidget(table, 1)
 
-        add_section(
-            middle_column,
-            "Editing",
-            (
-                ("Undo", "Ctrl+Z"),
-                ("Redo", "Ctrl+Y"),
-                ("Cut", "Ctrl+X"),
-                ("Copy", "Ctrl+C"),
-                ("Paste", "Ctrl+V"),
-                ("Delete", "Delete"),
-                ("Toggle Comment", "Ctrl+/"),
-                ("Duplicate Line / Selection", "Ctrl+D"),
-                ("Delete Line", "Ctrl+Shift+K"),
-                ("Select All", "Ctrl+A"),
-            ),
-        )
-        middle_column.addStretch(1)
+        no_matches = QLabel("No matching shortcuts.", dialog)
+        no_matches.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        no_matches.hide()
+        outer.addWidget(no_matches)
 
-        add_section(
-            right_column,
-            "Search and Navigation",
-            (
-                ("Find", "Ctrl+F"),
-                ("Next Match", "F3"),
-                ("Previous Match", "Shift+F3"),
-                ("Replace", "Ctrl+H"),
-                ("Go To Line", "Ctrl+G"),
-            ),
-        )
-        add_section(
-            right_column,
-            "Preview and Library",
-            (
-                ("Preview in default browser", "F5"),
-                ("Library", "Ctrl+L"),
-                *((TAG_BY_KEY[key].label, shortcut) for key, shortcut in ESSENTIAL_TAGS),
-            ),
-        )
-        right_column.addStretch(1)
+        def apply_filter() -> None:
+            query = search.text().strip().casefold()
+            selected = category.currentText()
+            any_visible = False
+            for row_index, (
+                menu_name,
+                _label,
+                _shortcut,
+                label_search,
+                shortcut_tokens_value,
+            ) in enumerate(rows):
+                row_visible = (
+                    (selected == "All" or selected == menu_name)
+                    and (
+                        not query
+                        or query in label_search
+                        or shortcut_query_matches(query, shortcut_tokens_value)
+                    )
+                )
+                table.setRowHidden(row_index, not row_visible)
+                any_visible = any_visible or row_visible
+            table.setVisible(any_visible)
+            no_matches.setVisible(not any_visible)
 
-        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close, dialog)
-        buttons.rejected.connect(dialog.close)
-        layout.addWidget(buttons)
+        search.textChanged.connect(apply_filter)
+        category.currentTextChanged.connect(apply_filter)
+        apply_filter()
+
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok,
+            dialog,
+        )
+        ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
+        if ok_button is not None:
+            ok_button.setText("OK")
+        buttons.accepted.connect(dialog.close)
+        outer.addWidget(buttons)
+
         dialog.finished.connect(
             lambda _result: setattr(self, "shortcuts_dialog", None)
         )
         self.shortcuts_dialog = dialog
         dialog.show()
+        dialog.raise_()
+        dialog.activateWindow()
+        search.setFocus(Qt.FocusReason.ShortcutFocusReason)
 
     def show_about_dialog(self) -> None:
         if self.about_dialog is not None:
@@ -4842,16 +4772,16 @@ class TimbleePadWindow(QMainWindow):
             f"<a href='{GITHUB_URL}'>"
             f"{GITHUB_URL}</a><br>"
             "Built on Python and PyQt6; derived from the Sheepy Pad source-editor framework.<br>"
-            f"<b>Preferences:</b> {preferences_path}<br><br>"
-            "Copyright © 2026 Bruno Machado<br>"
-            "[<a href='https://github.com/brunonlinespace/'>"
-            "https://github.com/brunonlinespace/</a>]<br>"
+            f"<b>Configuration:</b> {preferences_path}<br><br>"
+            "Copyright © 2026 Bruno Machado "
+            "(<a href='https://github.com/brunonlinespace'>brunonlinespace</a>)<br>"
             "Licensed under the GNU General Public License v3 or later.",
             dialog,
         )
         details.setTextFormat(Qt.TextFormat.RichText)
         details.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        details.setOpenExternalLinks(True)
+        details.setOpenExternalLinks(False)
+        details.linkActivated.connect(self._open_about_link)
         details.setTextInteractionFlags(
             Qt.TextInteractionFlag.TextBrowserInteraction
         )
@@ -4866,6 +4796,11 @@ class TimbleePadWindow(QMainWindow):
         dialog.finished.connect(lambda _result: setattr(self, "about_dialog", None))
         self.about_dialog = dialog
         dialog.show()
+
+    def _open_about_link(self, url: str) -> None:
+        """Open About-dialog web links through the sanitised host launcher."""
+        if self.runtime_launcher.open_url(url):
+            self.show_status("Opened link in the default browser.")
 
     # ------------------------------------------------------------------
     # Drag/drop and lifecycle
@@ -4976,11 +4911,6 @@ def parse_arguments(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("files", nargs="*", help="HTML, CSS or XML source files to open")
     parser.add_argument("--version", action="version", version=f"{APP_NAME} {APP_VERSION}")
     parser.add_argument(
-        "--appimage-theme",
-        choices=("dark", "light", "system"),
-        help="Override AppImage chrome theme for this launch.",
-    )
-    parser.add_argument(
         "--timbleepad-smoke-test",
         action="store_true",
         help=argparse.SUPPRESS,
@@ -4990,8 +4920,6 @@ def parse_arguments(argv: list[str]) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     arguments = parse_arguments(sys.argv[1:] if argv is None else argv)
-    if arguments.appimage_theme:
-        os.environ["TIMBLEEPAD_APPIMAGE_THEME"] = arguments.appimage_theme
     application = QApplication(sys.argv[:1])
     application.setApplicationName(APP_NAME)
     application.setApplicationVersion(APP_VERSION)
@@ -5003,8 +4931,6 @@ def main(argv: list[str] | None = None) -> int:
     )
     if runtime_paths.icon_path.is_file():
         application.setWindowIcon(QIcon(str(runtime_paths.icon_path)))
-    application.setProperty("timbleepad_original_palette", QPalette(application.palette()))
-    application.setProperty("timbleepad_original_style", application.style().objectName())
 
     valid_files = [
         absolute_user_path(value)
@@ -5018,39 +4944,6 @@ def main(argv: list[str] | None = None) -> int:
     ]
     window = TimbleePadWindow(valid_files[0] if valid_files else None)
     if arguments.timbleepad_smoke_test:
-        requested_smoke_theme = os.environ.get("TIMBLEEPAD_APPIMAGE_THEME", "").strip().lower()
-        if requested_smoke_theme in {"dark", "light", "system"}:
-            if not window.appimage_theme_available:
-                print("GUI smoke theme check failed: packaged AppImage theme assets are unavailable.", file=sys.stderr, flush=True)
-                window.close()
-                return 1
-            if window.effective_appimage_theme() != requested_smoke_theme:
-                print(
-                    f"GUI smoke theme check failed: expected {requested_smoke_theme}, "
-                    f"got {window.effective_appimage_theme()}.",
-                    file=sys.stderr,
-                    flush=True,
-                )
-                window.close()
-                return 1
-            stylesheet_active = bool(application.styleSheet().strip())
-            if requested_smoke_theme in {"dark", "light"} and not stylesheet_active:
-                print(
-                    f"GUI smoke theme check failed: {requested_smoke_theme} stylesheet was not applied.",
-                    file=sys.stderr,
-                    flush=True,
-                )
-                window.close()
-                return 1
-            if requested_smoke_theme == "system" and stylesheet_active:
-                print(
-                    "GUI smoke theme check failed: system mode retained a bundled stylesheet.",
-                    file=sys.stderr,
-                    flush=True,
-                )
-                window.close()
-                return 1
-            print(f"GUI smoke theme check passed: {requested_smoke_theme}.", flush=True)
         window.show()
         smoke_completed = False
 

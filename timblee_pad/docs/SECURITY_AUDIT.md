@@ -1,4 +1,4 @@
-# Timblee Pad 0.1.1-exp1-r4 — security and resilience notes
+# Timblee Pad — security and resilience notes
 
 ## Source boundary
 
@@ -19,7 +19,3 @@ Custom templates remain bounded preference data. Existing HTML custom-tag valida
 ## Removed/absent attack surface
 
 No script runner, terminal/admin launch, Node/npm, JavaScript runtime, language server, debugger, project package manager, validator/linter engine, Qt WebEngine, Qt PDF or printing subsystem is added.
-
-## Packaging
-
-The existing hardened native Fedora AppImage builder remains non-privileged, runs canonical QA, uses isolated Python build dependencies and smoke tests, and retains appimagetool transport/hash/provenance protections.

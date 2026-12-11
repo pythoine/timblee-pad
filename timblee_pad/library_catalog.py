@@ -272,3 +272,9 @@ NON_HTML_LIBRARY = {
     "css": CSS_LIBRARY,
     "xml": XML_LIBRARY,
 }
+
+NON_HTML_LIBRARY_KEYS = frozenset(
+    spec.key
+    for specs in NON_HTML_LIBRARY.values()
+    for spec in specs
+)
