@@ -16,7 +16,7 @@
     "main.py"
   ],
   "icon": "timblee_pad/assets/icons/timbleepad.png",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publisher": "brunonlinespace",
   "repository": "https://github.com/pythoine/timblee-pad",
   "desktop_id": "timbleepad",

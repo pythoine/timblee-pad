@@ -1,4 +1,4 @@
-# Timblee Pad 0.3.0 QA
+# Timblee Pad 0.3.1 QA
 
 Run automated QA first:
 
@@ -28,7 +28,7 @@ timblee_pad/qa/run-qa.sh
 
 ## Release contract
 
-- `python main.py --version` → `Timblee Pad 0.3.0`.
+- `python main.py --version` → `Timblee Pad 0.3.1`.
 - Portable source root contains `README.md`, `main.py`, `suite-pythoine-component.json` and `timblee_pad/`.
 - `suite-pythoine-component.json` routing matches the HTML/CSS/XML-family document profiles.
 - No per-application AppImage or Windows packaging directory is present.
@@ -38,4 +38,4 @@ timblee_pad/qa/run-qa.sh
 - `SOURCE_MANIFEST.sha256` must use canonical source-root-relative POSIX paths and complete tree coverage.
 - `desktop_id` is `timbleepad`; `appstream_id` is `io.github.brunonlinespace.timbleepad`.
 - App runtime must contain no factory-provided Breeze QSS lookup, `TIMBLEEPAD_APPIMAGE_THEME`, or `--appimage-theme` dependency.
-- `python -S main.py --version` from outside the source root must print exactly `Timblee Pad 0.3.0`.
+- `python -S main.py --version` from outside the source root must print exactly `Timblee Pad 0.3.1`.

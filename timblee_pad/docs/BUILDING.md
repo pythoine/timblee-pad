@@ -1,4 +1,4 @@
-# Building Timblee Pad 0.3.0
+# Building Timblee Pad 0.3.1
 
 ## Source run
 
@@ -8,7 +8,7 @@ python main.py --version
 python main.py
 ```
 
-Expected version output: `Timblee Pad 0.3.0`.
+Expected version output: `Timblee Pad 0.3.1`.
 
 ## Release checks
 

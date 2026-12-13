@@ -20,6 +20,10 @@ PROGRAM_ROOT = ROOT / "timblee_pad"
 
 
 class ReleaseContractRegressionTests(unittest.TestCase):
+    def test_license_is_project_root_file(self) -> None:
+        self.assertTrue((ROOT / "LICENSE").is_file())
+        self.assertFalse((PROGRAM_ROOT / "LICENSE").exists())
+
     def test_version_probe_works_without_loading_gui(self) -> None:
         env = dict(os.environ)
         env["PYTHONDONTWRITEBYTECODE"] = "1"
@@ -31,7 +35,7 @@ class ReleaseContractRegressionTests(unittest.TestCase):
             capture_output=True,
             check=True,
         )
-        self.assertEqual(result.stdout.strip(), "Timblee Pad 0.3.0")
+        self.assertEqual(result.stdout.strip(), "Timblee Pad 0.3.1")
 
     def test_gui_smoke_probe_is_hidden_but_reaches_real_gui_main(self) -> None:
         launcher = (ROOT / "main.py").read_text(encoding="utf-8")
@@ -54,7 +58,8 @@ class ReleaseContractRegressionTests(unittest.TestCase):
             self.assertIn(suffix, profiles)
         self.assertNotIn('".svg"', profiles)
         self.assertIn("Timblee Source Files (*.html *.htm *.css *.xml *.xsd *.xsl *.xslt)", profiles)
-        self.assertIn("Celebrating Tim Berners-Lee\'s contribution to the work.", app_source)
+        self.assertIn("Celebrating Tim Berners-Lee\'s contribution to the world.", app_source)
+        self.assertIn("<a href=\'https://github.com/pythoine/sheepy-pad\'>Sheepy Pad</a>", app_source)
 
     def test_preview_and_library_replace_run_controls(self) -> None:
         app_source = (PROGRAM_ROOT / "app.py").read_text(encoding="utf-8")
@@ -302,14 +307,14 @@ class ReleaseContractRegressionTests(unittest.TestCase):
 
     def test_portable_root_contains_expected_release_files(self) -> None:
         entries = {path.name for path in ROOT.iterdir()}
-        self.assertEqual(entries, {"README.md", "main.py", "suite-pythoine-component.json", "timblee_pad"})
+        self.assertEqual(entries, {"README.md", "main.py", "LICENSE", "suite-pythoine-component.json", "timblee_pad"})
 
     def test_root_readme_is_locked_public_release_file(self) -> None:
         readme = ROOT / "README.md"
         self.assertTrue(readme.is_file())
         text = readme.read_text(encoding="utf-8")
         self.assertIn("# Timblee Pad", text)
-        self.assertIn("Current release: **0.3.0**", text)
+        self.assertIn("Current release: **0.3.1**", text)
         self.assertNotIn("Current release: **0.2.0**", text)
 
 

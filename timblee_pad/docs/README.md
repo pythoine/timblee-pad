@@ -1,4 +1,4 @@
-# Timblee Pad 0.3.0
+# Timblee Pad 0.3.1
 
 **A lightweight source editor for HTML, CSS and XML.**
 
@@ -78,7 +78,7 @@ Preview uses a small server bound only to `127.0.0.1` and opens an HTTP URL in t
 ## Portable source layout
 
 ```text
-Timblee-Pad-0.3.0-source/
+Timblee-Pad-0.3.1-source/
 ├── README.md
 ├── main.py
 ├── suite-pythoine-component.json
@@ -115,4 +115,4 @@ Windows: `%APPDATA%/brunonlinespace/TimbleePad/timbleepad.json`
 
 ## Licence
 
-GNU General Public License v3 or later. See `timblee_pad/LICENSE`.
+GNU General Public License v3 or later. See `LICENSE`.

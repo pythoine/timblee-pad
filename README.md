@@ -14,7 +14,7 @@
 
 Timblee Pad is a lightweight standalone source editor for HTML, CSS and XML-family files. It edits ordinary source files directly and adds language-aware highlighting, indentation, templates, a reusable insertion Library, and focused browser preview without introducing a project database, embedded browser engine, language server, validator, or linter.
 
-Current release: **0.3.0**
+Current release: **0.3.1**
 
 Repository: <https://github.com/pythoine/timblee-pad>
 
@@ -252,6 +252,7 @@ The **Help → Keyboard Shortcuts** dialog is the authoritative in-application r
 Timblee Pad uses the common source-portable layout:
 
 ```text
+LICENSE
 main.py
 suite-pythoine-component.json
 timblee_pad/
@@ -321,7 +322,7 @@ Its goal is to provide focused source editing, useful insertion/reference tools,
 
 Timblee Pad is licensed under the **GNU General Public License v3.0 or later**.
 
-See `timblee_pad/LICENSE` for the complete license text.
+See `LICENSE` for the complete license text.
 
 ## Links
 

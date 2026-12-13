@@ -4760,7 +4760,7 @@ class TimbleePadWindow(QMainWindow):
         description = QLabel(
             "A lightweight standalone editor for HTML, CSS and XML source files, "
             "with language-aware editing, templates, Library insertions and focused preview tools. "
-            "Celebrating Tim Berners-Lee's contribution to the work.",
+            "Celebrating Tim Berners-Lee's contribution to the world.",
             dialog,
         )
         description.setWordWrap(True)
@@ -4771,7 +4771,7 @@ class TimbleePadWindow(QMainWindow):
         details = QLabel(
             f"<a href='{GITHUB_URL}'>"
             f"{GITHUB_URL}</a><br>"
-            "Built on Python and PyQt6; derived from the Sheepy Pad source-editor framework.<br>"
+            "Built on Python and PyQt6; derived from the <a href='https://github.com/pythoine/sheepy-pad'>Sheepy Pad</a> source-editor framework.<br>"
             f"<b>Configuration:</b> {preferences_path}<br><br>"
             "Copyright © 2026 Bruno Machado "
             "(<a href='https://github.com/brunonlinespace'>brunonlinespace</a>)<br>"

@@ -1,30 +1,23 @@
-# Timblee Pad 0.3.0 — housekeeping promotion audit
+# Timblee Pad 0.3.1 — About corrective audit
 
 ## Baseline and scope
 
-0.3.0 is based only on canonical Timblee Pad 0.2.9 plus the explicitly requested unissued housekeeping changes. The 0.2.9 Universal Technical Standards corrective remains the technical baseline.
+0.3.1 is based directly on canonical Timblee Pad 0.3.0. The functional scope is limited to two About-dialog corrections plus normal version/release QA bookkeeping.
 
-## Promoted housekeeping changes
+## Corrective changes
 
-1. **Keyboard Shortcuts dialog:** live QAction-derived inventory, resizable 700×560 native dialog, search/category filtering, alternating rows, and token-based shortcut fuzziness.
-2. **About terminology:** `Preferences:` is relabelled `Configuration:` only.
-3. **Default New Document layout:** native QFormLayout fields expand coherently; no stylesheet or fixed-width workaround is introduced.
-4. **Documentation target:** Help → Documentation / F1 opens the public source-root `README.md`, not `timblee_pad/docs/README.md`.
+1. **Tribute wording:** `to the work.` becomes `to the world.`.
+2. **Sheepy Pad attribution:** only the words `Sheepy Pad` in the About framework attribution are linked to `https://github.com/pythoine/sheepy-pad`.
 
 ## Preserved contracts
 
+- All 0.3.0 editor/runtime behaviour remains unchanged outside the About text/link.
 - Universal source-manifest canonical-path validation remains intact.
 - Stable desktop/AppStream identities remain `timbleepad` / `io.github.brunonlinespace.timbleepad`.
 - No factory-provided QSS/theme dependency is reintroduced.
 - No per-application AppImage/Windows packaging tree is reintroduced.
-- Root public README content changes only for the release version reference.
+- Root public README changes only for the release version reference.
 
-## Source validation executed
+## Validation requirement
 
-- Retained unit/regression suite: **74/74 passed** before packaging.
-- Static release gate: passed before packaging.
-- `python -S main.py --version`: `Timblee Pad 0.3.0`, exit zero.
-- `bash -n timblee_pad/portable/run-timbleepad.sh`: passed.
-- Root `main.py` and portable launcher retain executable mode `0755`.
-
-Fresh-archive validation is required before issue. Native GUI/factory execution is not claimed when PyQt6/the factory environment is unavailable.
+The full retained unit/regression suite, static release gate, dependency-free version probe, canonical manifest check, archive cleanliness scan, and fresh-extraction rerun must pass before issue. Native GUI execution is not claimed when PyQt6 is unavailable.

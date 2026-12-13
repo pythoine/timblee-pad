@@ -67,7 +67,7 @@ class AuditClosureTests(unittest.TestCase):
 
     def test_root_readme_028_scoped_reconciliation_is_present(self) -> None:
         text = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn("Current release: **0.3.0**", text)
+        self.assertIn("Current release: **0.3.1**", text)
         self.assertIn("115 HTML/HTM", text)
         self.assertIn("screenshot-timblee-launcher.png", text)
         self.assertIn("screenshot-timblee-editor.png", text)

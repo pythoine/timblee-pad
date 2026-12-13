@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static release checks for Timblee Pad 0.3.0 Universal Technical Standards corrective."""
+"""Static release checks for Timblee Pad 0.3.1 About corrective."""
 
 from __future__ import annotations
 
@@ -57,9 +57,9 @@ def manifest_files() -> list[Path]:
 
 def main() -> int:
     root_entries = {path.name for path in PROJECT_ROOT.iterdir()}
-    if root_entries != {"README.md", "main.py", "suite-pythoine-component.json", "timblee_pad"}:
+    if root_entries != {"README.md", "main.py", "LICENSE", "suite-pythoine-component.json", "timblee_pad"}:
         fail(
-            "portable root must contain only README.md, main.py, suite-pythoine-component.json and timblee_pad/; "
+            "portable root must contain only README.md, main.py, LICENSE, suite-pythoine-component.json and timblee_pad/; "
             f"found {sorted(root_entries)}"
         )
 
@@ -95,13 +95,13 @@ def main() -> int:
     require(main_source, "from timblee_pad import APP_NAME, APP_VERSION", "portable launcher")
     require(main_source, "from timblee_pad.app import main as gui_main", "portable launcher")
     require(init_source, 'APP_NAME = "Timblee Pad"', "package identity")
-    require(init_source, 'APP_VERSION = "0.3.0"', "package version")
+    require(init_source, 'APP_VERSION = "0.3.1"', "package version")
     component_path = PROJECT_ROOT / "suite-pythoine-component.json"
     if not component_path.is_file():
         fail("suite-pythoine-component.json is missing")
     import json
     component = json.loads(component_path.read_text(encoding="utf-8"))
-    if component.get("id") != "timblee-pad" or component.get("version") != "0.3.0":
+    if component.get("id") != "timblee-pad" or component.get("version") != "0.3.1":
         fail("Suite component identity/version mismatch")
     profile_namespace = runpy.run_path(str(PROGRAM_ROOT / "document_profiles.py"))
     expected_component_extensions = [
@@ -137,7 +137,8 @@ def main() -> int:
     require(app_source, "Bruno Machado ", "About publisher attribution")
     require(app_source, "brunonlinespace</a>)", "About linked publisher handle")
     forbid(app_source, "https://github.com/brunonlinespace/</a>]<br>", "dedicated About publisher-link line")
-    require(app_source, "Celebrating Tim Berners-Lee\'s contribution to the work.", "About tribute sentence")
+    require(app_source, "Celebrating Tim Berners-Lee\'s contribution to the world.", "About tribute sentence")
+    require(app_source, "<a href=\'https://github.com/pythoine/sheepy-pad\'>Sheepy Pad</a>", "About Sheepy Pad link")
     require(app_source, 'SUPPORTED_WEB_SUFFIXES = SUPPORTED_SOURCE_SUFFIXES', "document-profile file scope")
     require(app_source, 'self.properties_action.setEnabled(has_document)', "unsaved-document Properties availability")
     require(app_source, 'if not self.load_file(initial_file, check_changes=False):', "failed initial-file startup fallback")
@@ -352,7 +353,7 @@ def main() -> int:
     if not root_readme.is_file():
         fail("root README is missing")
     root_readme_text = root_readme.read_text(encoding="utf-8")
-    require(root_readme_text, "Current release: **0.3.0**", "root README current release")
+    require(root_readme_text, "Current release: **0.3.1**", "root README current release")
     require(root_readme_text, "Language-aware **Library** with 115 HTML/HTM", "root README HTML Library count")
     require(root_readme_text, "screenshot-timblee-launcher.png", "root README launcher screenshot")
     require(root_readme_text, "screenshot-timblee-editor.png", "root README editor screenshot")
@@ -377,7 +378,7 @@ def main() -> int:
         PROGRAM_ROOT / "docs/QA.md",
         PROGRAM_ROOT / "docs/SECURITY_AUDIT.md",
         PROGRAM_ROOT / "docs/RELEASE_NOTES.md",
-        PROGRAM_ROOT / "LICENSE",
+        PROJECT_ROOT / "LICENSE",
         PROGRAM_ROOT / "requirements.txt",
         PROGRAM_ROOT / "portable/run-timbleepad.sh",
         PROGRAM_ROOT / "qa/tests/test_release_contract.py",
@@ -446,7 +447,7 @@ def main() -> int:
         if manifest.get(relative) != digest:
             fail(f"source manifest digest mismatch: {relative}")
 
-    print("Timblee Pad 0.3.0 static release checks passed.")
+    print("Timblee Pad 0.3.1 static release checks passed.")
     return 0
 
 

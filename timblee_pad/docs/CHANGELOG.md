@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1 — About corrective
+
+- Correct the Tim Berners-Lee tribute sentence from ‘to the work.’ to ‘to the world.’.
+- Hyperlink only `Sheepy Pad` in the About framework attribution to `https://github.com/pythoine/sheepy-pad`.
+
 ## 0.3.0 — housekeeping promotion
 
 - Port the Nuxpad-style dynamic Keyboard Shortcuts dialog while preserving native Qt styling.
