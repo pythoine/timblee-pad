@@ -25,8 +25,8 @@ Timblee Pad is designed for people who want a focused desktop editor for web and
 The source file is always authoritative. Timblee uses document profiles to select syntax highlighting, indentation, Library content, templates, closing-tag behavior, and Preview availability while preserving the document as ordinary text.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/pythoine/.github/main/screenshots/timblee-pad/screenshot-timblee-launcher.png" alt="Launcher" width="400"/>
-  <img src="https://raw.githubusercontent.com/pythoine/.github/main/screenshots/timblee-pad/screenshot-timblee-editor.png" alt="Editor" width="400"/>
+  <img src="https://raw.githubusercontent.com/pythoine/pythoine.github.io/main/screenshots/timblee-pad/launcher.png" alt="Launcher" width="400"/>
+  <img src="https://raw.githubusercontent.com/pythoine/pythoine.github.io/main/screenshots/timblee-pad/editor.png" alt="Editor" width="400"/>
 </p>
 
 Supported filename extensions are:
