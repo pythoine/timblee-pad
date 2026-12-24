@@ -35,7 +35,7 @@ class ReleaseContractRegressionTests(unittest.TestCase):
             capture_output=True,
             check=True,
         )
-        self.assertEqual(result.stdout.strip(), "Timblee Pad 0.3.1")
+        self.assertEqual(result.stdout.strip(), "Timblee Pad 0.3.3")
 
     def test_gui_smoke_probe_is_hidden_but_reaches_real_gui_main(self) -> None:
         launcher = (ROOT / "main.py").read_text(encoding="utf-8")
@@ -314,7 +314,7 @@ class ReleaseContractRegressionTests(unittest.TestCase):
         self.assertTrue(readme.is_file())
         text = readme.read_text(encoding="utf-8")
         self.assertIn("# Timblee Pad", text)
-        self.assertIn("Current release: **0.3.1**", text)
+        self.assertIn("Current release: **0.3.3**", text)
         self.assertNotIn("Current release: **0.2.0**", text)
 
 
@@ -443,7 +443,9 @@ class ReleaseContractRegressionTests(unittest.TestCase):
             ),
         )
         self.assertNotIn("Ctrl+Alt", app_source)
-        self.assertIn('QKeySequence("Ctrl+L")', app_source)
+        self.assertIn('QKeySequence("F9")', app_source)
+        self.assertIn('QKeySequence("Shift+F9")', app_source)
+        self.assertNotIn('QKeySequence("Ctrl+L")', app_source)
         self.assertIn('QKeySequence("Ctrl+Shift+E")', app_source)
         self.assertIn('QKeySequence("F2")', app_source)
         self.assertIn('QKeySequence("Ctrl+Shift+D")', app_source)
@@ -454,10 +456,11 @@ class ReleaseContractRegressionTests(unittest.TestCase):
         self.assertNotIn("QKeySequence", delete_chunk)
         self.assertNotIn("Ctrl+Delete", app_source)
 
-        # Ctrl+L uses the saved placement preference as a transient visibility toggle.
+        # F9 uses the saved placement and persists embedded visibility independently.
         self.assertIn("def toggle_library_visibility(self) -> None:", app_source)
-        self.assertIn("self.tag_library_sidebar_hidden = False", app_source)
-        self.assertIn("self.tag_library_sidebar_hidden = not self.tag_library_sidebar_hidden", app_source)
+        self.assertIn('boolean_value("tag_library_sidebar_hidden", False)', app_source)
+        self.assertIn('"tag_library_sidebar_hidden": self.tag_library_sidebar_hidden', app_source)
+        self.assertIn("self.set_tag_library_sidebar_hidden(not self.tag_library_sidebar_hidden)", app_source)
         self.assertIn("self.window.hide_tag_library_sidebar", app_source)
 
         # Sidebar remains compact; custom/transfer controls exist only in floating mode.
@@ -484,8 +487,8 @@ class ReleaseContractRegressionTests(unittest.TestCase):
         old_repo = "https://github.com/" + "brunonlinespace/timblee-pad"
         self.assertNotIn(old_repo, readme + component + app_source)
         self.assertIn("115 HTML/HTM", readme)
-        self.assertIn("screenshot-timblee-launcher.png", readme)
-        self.assertIn("screenshot-timblee-editor.png", readme)
+        self.assertIn("pythoine/pythoine.github.io/main/screenshots/timblee-pad/launcher.png", readme)
+        self.assertIn("pythoine/pythoine.github.io/main/screenshots/timblee-pad/editor.png", readme)
         self.assertIn("- Suite Pythoine: <https://github.com/pythoine/suite>", readme)
         self.assertIn("- Publisher: <https://github.com/brunonlinespace>", readme)
         self.assertFalse((PROGRAM_ROOT / "packaging").exists())

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.3 — Library visibility and shortcuts
+
+- Port Sheepy Pad 0.5.3/0.5.4 Library visibility persistence and placement cycling.
+- F9 replaces Ctrl+L; Shift+F9 cycles Left → Floating → Right → Floating → Left, including from the focused floating dialog.
+- Save the next sidebar and hidden/shown preference, retaining the Start a Document contract and guarding against stale unrelated window saves.
+- Update only the approved root README Library behavior and shortcut lines plus the version.
+
+## 0.3.2 — Syntax-highlighting corrective
+
+- Replace overlapping HTML, CSS and XML highlighting rules with a shared stateful lexical scanner, including embedded CSS and JavaScript.
+- Protect strings, comments, CDATA, attributes, and HTML raw-text regions; separate CSS declaration and selector context.
+- Derive matching-tag decoration from complete lexical tags and use UTF-16 offsets for Qt.
+- Add semantic, negative, malformed-input and real Qt incremental highlighting tests.
+- Preserve the supplied 0.3.1 README revision except its version reference; reconcile stale screenshot-path assertions.
+
 ## 0.3.1 — About corrective
 
 - Correct the Tim Berners-Lee tribute sentence from ‘to the work.’ to ‘to the world.’.

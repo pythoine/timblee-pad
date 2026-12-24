@@ -32,7 +32,6 @@ are preserved exactly as written.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
 
 from PyQt6.QtCore import QMimeData, QRect, QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import (
@@ -44,6 +43,7 @@ from PyQt6.QtGui import (
     QKeySequence,
     QPainter,
     QTextCharFormat,
+    QTextBlockUserData,
     QTextCursor,
     QSyntaxHighlighter,
     QTextDocument,
@@ -51,12 +51,9 @@ from PyQt6.QtGui import (
 from PyQt6.QtWidgets import QPlainTextEdit, QTextEdit, QWidget
 
 
-@dataclass(frozen=True, slots=True)
-class HighlightRule:
-    """One regular-expression syntax-highlighting rule."""
-
-    pattern: re.Pattern[str]
-    text_format: QTextCharFormat
+from .syntax_lexer import (
+    CSSState, MarkupState, TagEvent, complete_tags, lex_css, lex_markup, matching_tags,
+)
 
 
 EDITOR_COLOR_SCHEMES: dict[str, dict[str, str]] = {
@@ -123,339 +120,94 @@ def _normalise_color_scheme(name: str) -> str:
     return "light" if name == "light" else "dark"
 
 
+class _SyntaxBlockData(QTextBlockUserData):
+    def __init__(self, owner, events: tuple[TagEvent, ...], starts_in_tag: bool):
+        super().__init__()
+        self.owner = owner
+        self.events = events
+        self.starts_in_tag = starts_in_tag
+
+
+def _qt_offsets(text: str) -> list[int] | None:
+    """Qt positions count UTF-16 code units, not Python code points."""
+    if not any(ord(c) > 0xFFFF for c in text):
+        return None
+    offsets = [0]
+    for c in text:
+        offsets.append(offsets[-1] + (2 if ord(c) > 0xFFFF else 1))
+    return offsets
+
+
 class SourceHighlighter(QSyntaxHighlighter):
-    """Shared helpers for lightweight source-code highlighters."""
+    """Qt adapter for the shared, non-overlapping lexical token stream."""
+
+    language = "html"
+
+    def __init__(self, document: QTextDocument, color_scheme: str = "dark") -> None:
+        super().__init__(document)
+        colors = EDITOR_COLOR_SCHEMES[_normalise_color_scheme(color_scheme)]
+        self._formats = {
+            role: self._format(
+                colors[role],
+                bold=role in {"tag", "doctype", "selector", "at_rule", "keyword"},
+                italic=role == "comment",
+            )
+            for role in ("tag", "attribute", "value", "comment", "entity", "doctype",
+                         "selector", "property", "number", "at_rule", "keyword")
+        }
+        self._initial = CSSState() if self.language == "css" else MarkupState()
+        # Qt propagates rehighlighting only when the integer block state changes.
+        # Intern complete immutable lexical states, not just comment/style flags.
+        self._state_ids = {self._initial: 0}
+        self._states = [self._initial]
+        self._owner = object()
 
     @staticmethod
-    def _format(
-        color: str,
-        *,
-        bold: bool = False,
-        italic: bool = False,
-    ) -> QTextCharFormat:
+    def _format(color: str, *, bold: bool = False, italic: bool = False) -> QTextCharFormat:
         text_format = QTextCharFormat()
         text_format.setForeground(QColor(color))
-        text_format.setFontWeight(
-            QFont.Weight.Bold if bold else QFont.Weight.Normal
-        )
+        text_format.setFontWeight(QFont.Weight.Bold if bold else QFont.Weight.Normal)
         text_format.setFontItalic(italic)
         return text_format
 
-    def _apply_rules(self, text: str, rules: tuple[HighlightRule, ...]) -> None:
-        for rule in rules:
-            for match in rule.pattern.finditer(text):
-                if match.lastindex:
-                    start, end = match.span(match.lastindex)
-                else:
-                    start, end = match.span()
-                self.setFormat(start, end - start, rule.text_format)
+    def highlightBlock(self, text: str) -> None:  # noqa: N802 - Qt API name
+        previous = self.previousBlockState()
+        state = self._states[previous] if 0 <= previous < len(self._states) else self._initial
+        starts_in_tag = isinstance(state, MarkupState) and state.mode == "tag"
+        if self.language == "css":
+            spans, next_state = lex_css(text, state)
+            events = []
+        else:
+            spans, next_state, events = lex_markup(text, self.language, state)
+        state_id = self._state_ids.get(next_state)
+        if state_id is None:
+            state_id = len(self._states)
+            self._state_ids[next_state] = state_id
+            self._states.append(next_state)
+        self.setCurrentBlockState(state_id)
+        offsets = _qt_offsets(text)
+        for start, end, role in spans:
+            if offsets is not None:
+                start, end = offsets[start], offsets[end]
+            self.setFormat(start, end - start, self._formats[role])
+        # These events use the same tokenisation as the colours. Tag matching
+        # can begin in any block without guessing whether it is in a comment,
+        # attribute, CDATA or raw HTML content.
+        if offsets is not None:
+            events = [TagEvent(offsets[e.position], e.kind, e.name, e.closing) for e in events]
+        self.setCurrentBlockUserData(_SyntaxBlockData(self._owner, tuple(events), starts_in_tag))
 
 
 class CSSHighlighter(SourceHighlighter):
-    """Lightweight CSS syntax highlighter with multiline comments."""
-
-    COMMENT_STATE = 1
-
-    def __init__(self, document: QTextDocument, color_scheme: str = "dark") -> None:
-        super().__init__(document)
-        colors = EDITOR_COLOR_SCHEMES[_normalise_color_scheme(color_scheme)]
-        self.selector_format = self._format(colors["selector"], bold=True)
-        self.property_format = self._format(colors["property"])
-        self.value_format = self._format(colors["value"])
-        self.number_format = self._format(colors["number"])
-        self.comment_format = self._format(colors["comment"], italic=True)
-        self.at_rule_format = self._format(colors["at_rule"], bold=True)
-        self.string_format = self._format(colors["value"])
-
-    def _highlight_css(self, text: str, offset: int = 0) -> None:
-        for match in re.finditer(r"(?:^|})(\s*[^{}]+?)(?=\s*\{)", text):
-            start, end = match.span(1)
-            self.setFormat(offset + start, end - start, self.selector_format)
-        for match in re.finditer(r"(?<![-\w])(--?[A-Za-z_][\w-]*|[A-Za-z_][\w-]*)(?=\s*:)", text):
-            start, end = match.span(1)
-            self.setFormat(offset + start, end - start, self.property_format)
-        for match in re.finditer(r"@[A-Za-z-]+", text):
-            self.setFormat(offset + match.start(), len(match.group()), self.at_rule_format)
-        for match in re.finditer(r"#[0-9A-Fa-f]{3,8}\b|\b\d+(?:\.\d+)?(?:%|[A-Za-z]+)?\b", text):
-            self.setFormat(offset + match.start(), len(match.group()), self.number_format)
-        for match in re.finditer(r"'(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\"", text):
-            self.setFormat(offset + match.start(), len(match.group()), self.string_format)
-
-    def highlightBlock(self, text: str) -> None:  # noqa: N802 - Qt API name
-        self.setCurrentBlockState(0)
-        self._highlight_css(text)
-
-        start = 0
-        if self.previousBlockState() == self.COMMENT_STATE:
-            end = text.find("*/")
-            if end < 0:
-                self.setFormat(0, len(text), self.comment_format)
-                self.setCurrentBlockState(self.COMMENT_STATE)
-                return
-            self.setFormat(0, end + 2, self.comment_format)
-            start = end + 2
-
-        while True:
-            opening = text.find("/*", start)
-            if opening < 0:
-                break
-            closing = text.find("*/", opening + 2)
-            if closing < 0:
-                self.setFormat(opening, len(text) - opening, self.comment_format)
-                self.setCurrentBlockState(self.COMMENT_STATE)
-                break
-            self.setFormat(opening, closing + 2 - opening, self.comment_format)
-            start = closing + 2
+    language = "css"
 
 
 class HTMLHighlighter(SourceHighlighter):
-    """HTML highlighter with embedded CSS/JavaScript-region awareness."""
-
-    STATE_NORMAL = 0
-    STATE_COMMENT = 1
-    STATE_STYLE = 2
-    STATE_SCRIPT = 3
-
-    def __init__(self, document: QTextDocument, color_scheme: str = "dark") -> None:
-        super().__init__(document)
-        colors = EDITOR_COLOR_SCHEMES[_normalise_color_scheme(color_scheme)]
-        self.tag_format = self._format(colors["tag"], bold=True)
-        self.attribute_format = self._format(colors["attribute"])
-        self.value_format = self._format(colors["value"])
-        self.comment_format = self._format(colors["comment"], italic=True)
-        self.entity_format = self._format(colors["entity"])
-        self.doctype_format = self._format(colors["doctype"], bold=True)
-        self.css_selector_format = self._format(colors["selector"], bold=True)
-        self.css_property_format = self._format(colors["property"])
-        self.css_number_format = self._format(colors["number"])
-        self.js_keyword_format = self._format(colors["keyword"], bold=True)
-        self.js_value_format = self._format(colors["value"])
-        self.js_comment_format = self._format(colors["comment"], italic=True)
-
-    def _format_tag(self, text: str, offset: int = 0) -> None:
-        tag_match = re.match(r"<\s*/?\s*([A-Za-z][\w:-]*)", text)
-        if tag_match:
-            self.setFormat(offset, len(text), self.tag_format)
-            start, end = tag_match.span(1)
-            self.setFormat(offset + start, end - start, self.tag_format)
-        for match in re.finditer(
-            r"([A-Za-z_:][\w:.-]*)(\s*=\s*)(\"[^\"]*\"|'[^']*'|[^\s>]+)",
-            text,
-        ):
-            a0, a1 = match.span(1)
-            v0, v1 = match.span(3)
-            self.setFormat(offset + a0, a1 - a0, self.attribute_format)
-            self.setFormat(offset + v0, v1 - v0, self.value_format)
-        # Boolean attributes that have no equals/value.
-        body = re.sub(r"^<\s*/?\s*[A-Za-z][\w:-]*", "", text)
-        body_offset = len(text) - len(body)
-        for match in re.finditer(r"(?<![=\w:-])([A-Za-z_:][\w:.-]*)(?=\s|/?>)", body):
-            a0, a1 = match.span(1)
-            self.setFormat(offset + body_offset + a0, a1 - a0, self.attribute_format)
-
-    def _highlight_html_segment(self, text: str, offset: int = 0) -> None:
-        for match in re.finditer(r"<!DOCTYPE\s+[^>]+>", text, re.IGNORECASE):
-            self.setFormat(offset + match.start(), len(match.group()), self.doctype_format)
-        for match in re.finditer(r"&(?:#[0-9]+|#x[0-9A-Fa-f]+|[A-Za-z][A-Za-z0-9]+);", text):
-            self.setFormat(offset + match.start(), len(match.group()), self.entity_format)
-        for match in re.finditer(r"</?[A-Za-z][^<>]*?>", text):
-            self._format_tag(match.group(), offset + match.start())
-
-    def _highlight_css_region(self, text: str, offset: int) -> None:
-        for match in re.finditer(r"(?:^|})(\s*[^{}]+?)(?=\s*\{)", text):
-            a, b = match.span(1)
-            self.setFormat(offset + a, b - a, self.css_selector_format)
-        for match in re.finditer(r"([A-Za-z_-][\w-]*)(?=\s*:)", text):
-            a, b = match.span(1)
-            self.setFormat(offset + a, b - a, self.css_property_format)
-        for match in re.finditer(r"#[0-9A-Fa-f]{3,8}\b|\b\d+(?:\.\d+)?(?:%|[A-Za-z]+)?\b", text):
-            self.setFormat(offset + match.start(), len(match.group()), self.css_number_format)
-        for match in re.finditer(r"'(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\"", text):
-            self.setFormat(offset + match.start(), len(match.group()), self.value_format)
-        for match in re.finditer(r"/\*.*?\*/", text):
-            self.setFormat(offset + match.start(), len(match.group()), self.comment_format)
-
-    def _highlight_js_region(self, text: str, offset: int) -> None:
-        keywords = r"\b(?:const|let|var|function|return|if|else|for|while|class|new|true|false|null|undefined|async|await|import|export|from)\b"
-        for match in re.finditer(keywords, text):
-            self.setFormat(offset + match.start(), len(match.group()), self.js_keyword_format)
-        for match in re.finditer(r"'(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\"|`(?:\\.|[^`\\])*`", text):
-            self.setFormat(offset + match.start(), len(match.group()), self.js_value_format)
-        for match in re.finditer(r"//.*$|/\*.*?\*/", text):
-            self.setFormat(offset + match.start(), len(match.group()), self.js_comment_format)
-
-    def highlightBlock(self, text: str) -> None:  # noqa: N802 - Qt API name
-        previous = self.previousBlockState()
-        self.setCurrentBlockState(self.STATE_NORMAL)
-
-        if previous == self.STATE_COMMENT:
-            closing = text.find("-->")
-            if closing < 0:
-                self.setFormat(0, len(text), self.comment_format)
-                self.setCurrentBlockState(self.STATE_COMMENT)
-                return
-            self.setFormat(0, closing + 3, self.comment_format)
-            remainder_start = closing + 3
-        elif previous in (self.STATE_STYLE, self.STATE_SCRIPT):
-            closing_re = re.compile(r"</style\s*>" if previous == self.STATE_STYLE else r"</script\s*>", re.IGNORECASE)
-            closing = closing_re.search(text)
-            if closing is None:
-                if previous == self.STATE_STYLE:
-                    self._highlight_css_region(text, 0)
-                else:
-                    self._highlight_js_region(text, 0)
-                self.setCurrentBlockState(previous)
-                return
-            region = text[:closing.start()]
-            if previous == self.STATE_STYLE:
-                self._highlight_css_region(region, 0)
-            else:
-                self._highlight_js_region(region, 0)
-            self._format_tag(closing.group(), closing.start())
-            remainder_start = closing.end()
-        else:
-            remainder_start = 0
-
-        cursor = remainder_start
-        while cursor < len(text):
-            comment = text.find("<!--", cursor)
-            style = re.search(r"<style\b[^>]*>", text[cursor:], re.IGNORECASE)
-            script = re.search(r"<script\b[^>]*>", text[cursor:], re.IGNORECASE)
-            candidates: list[tuple[int, str, object]] = []
-            if comment >= 0:
-                candidates.append((comment, "comment", None))
-            if style:
-                candidates.append((cursor + style.start(), "style", style))
-            if script:
-                candidates.append((cursor + script.start(), "script", script))
-            if not candidates:
-                self._highlight_html_segment(text[cursor:], cursor)
-                break
-            pos, kind, match = min(candidates, key=lambda item: item[0])
-            self._highlight_html_segment(text[cursor:pos], cursor)
-            if kind == "comment":
-                closing = text.find("-->", pos + 4)
-                if closing < 0:
-                    self.setFormat(pos, len(text) - pos, self.comment_format)
-                    self.setCurrentBlockState(self.STATE_COMMENT)
-                    return
-                self.setFormat(pos, closing + 3 - pos, self.comment_format)
-                cursor = closing + 3
-                continue
-
-            assert match is not None
-            opening_text = match.group()
-            opening_end = pos + len(opening_text)
-            self._format_tag(opening_text, pos)
-            close_pattern = re.compile(r"</style\s*>" if kind == "style" else r"</script\s*>", re.IGNORECASE)
-            closing = close_pattern.search(text, opening_end)
-            if closing is None:
-                region = text[opening_end:]
-                if kind == "style":
-                    self._highlight_css_region(region, opening_end)
-                    self.setCurrentBlockState(self.STATE_STYLE)
-                else:
-                    self._highlight_js_region(region, opening_end)
-                    self.setCurrentBlockState(self.STATE_SCRIPT)
-                return
-            region = text[opening_end:closing.start()]
-            if kind == "style":
-                self._highlight_css_region(region, opening_end)
-            else:
-                self._highlight_js_region(region, opening_end)
-            self._format_tag(closing.group(), closing.start())
-            cursor = closing.end()
+    language = "html"
 
 
 class XMLHighlighter(SourceHighlighter):
-    """Lightweight XML syntax highlighter without schema dependencies."""
-
-    STATE_NORMAL = 0
-    STATE_COMMENT = 1
-    STATE_CDATA = 2
-
-    def __init__(self, document: QTextDocument, color_scheme: str = "dark") -> None:
-        super().__init__(document)
-        colors = EDITOR_COLOR_SCHEMES[_normalise_color_scheme(color_scheme)]
-        self.tag_format = self._format(colors["tag"], bold=True)
-        self.attribute_format = self._format(colors["attribute"])
-        self.value_format = self._format(colors["value"])
-        self.comment_format = self._format(colors["comment"], italic=True)
-        self.entity_format = self._format(colors["entity"])
-        self.doctype_format = self._format(colors["doctype"], bold=True)
-        self.processing_format = self._format(colors["keyword"], bold=True)
-
-    def _format_tag(self, text: str, offset: int = 0) -> None:
-        match = re.match(r"<\s*/?\s*([A-Za-z_][\w:.-]*)", text)
-        if match:
-            self.setFormat(offset, len(text), self.tag_format)
-            start, end = match.span(1)
-            self.setFormat(offset + start, end - start, self.tag_format)
-        for attr in re.finditer(
-            r"([A-Za-z_:][\w:.-]*)(\s*=\s*)(\"[^\"]*\"|'[^']*')",
-            text,
-        ):
-            a0, a1 = attr.span(1)
-            v0, v1 = attr.span(3)
-            self.setFormat(offset + a0, a1 - a0, self.attribute_format)
-            self.setFormat(offset + v0, v1 - v0, self.value_format)
-
-    def _highlight_plain(self, text: str, offset: int = 0) -> None:
-        for match in re.finditer(r"<!DOCTYPE\s+[^>]+>", text, re.IGNORECASE):
-            self.setFormat(offset + match.start(), len(match.group()), self.doctype_format)
-        for match in re.finditer(r"<\?.*?\?>", text):
-            self.setFormat(offset + match.start(), len(match.group()), self.processing_format)
-        for match in re.finditer(r"&(?:#[0-9]+|#x[0-9A-Fa-f]+|[A-Za-z_][\w:.-]*);", text):
-            self.setFormat(offset + match.start(), len(match.group()), self.entity_format)
-        for match in re.finditer(r"</?[A-Za-z_][^<>]*?>", text):
-            self._format_tag(match.group(), offset + match.start())
-
-    def highlightBlock(self, text: str) -> None:  # noqa: N802 - Qt API name
-        previous = self.previousBlockState()
-        self.setCurrentBlockState(self.STATE_NORMAL)
-        cursor = 0
-        if previous == self.STATE_COMMENT:
-            end = text.find("-->")
-            if end < 0:
-                self.setFormat(0, len(text), self.comment_format)
-                self.setCurrentBlockState(self.STATE_COMMENT)
-                return
-            self.setFormat(0, end + 3, self.comment_format)
-            cursor = end + 3
-        elif previous == self.STATE_CDATA:
-            end = text.find("]]>")
-            if end < 0:
-                self.setFormat(0, len(text), self.value_format)
-                self.setCurrentBlockState(self.STATE_CDATA)
-                return
-            self.setFormat(0, end + 3, self.value_format)
-            cursor = end + 3
-
-        while cursor < len(text):
-            comment = text.find("<!--", cursor)
-            cdata = text.find("<![CDATA[", cursor)
-            starts = [(pos, kind) for pos, kind in ((comment, "comment"), (cdata, "cdata")) if pos >= 0]
-            if not starts:
-                self._highlight_plain(text[cursor:], cursor)
-                break
-            pos, kind = min(starts)
-            self._highlight_plain(text[cursor:pos], cursor)
-            if kind == "comment":
-                end = text.find("-->", pos + 4)
-                if end < 0:
-                    self.setFormat(pos, len(text) - pos, self.comment_format)
-                    self.setCurrentBlockState(self.STATE_COMMENT)
-                    return
-                self.setFormat(pos, end + 3 - pos, self.comment_format)
-                cursor = end + 3
-            else:
-                end = text.find("]]>", pos + 9)
-                if end < 0:
-                    self.setFormat(pos, len(text) - pos, self.value_format)
-                    self.setCurrentBlockState(self.STATE_CDATA)
-                    return
-                self.setFormat(pos, end + 3 - pos, self.value_format)
-                cursor = end + 3
+    language = "xml"
 
 
 class LineNumberArea(QWidget):
@@ -1307,81 +1059,44 @@ class CodeEditor(QPlainTextEdit):
         return selections
 
     def _matching_tag_selections(self) -> list[QTextEdit.ExtraSelection]:
-        """Highlight a nearby HTML/XML opening/closing tag pair."""
+        """Match complete lexical tags; never search raw attribute/comment text."""
         if self._language not in {"html", "xml"}:
             return []
         document = self.document()
-        text_length = max(0, document.characterCount() - 1)
-        if not text_length:
+        cursor_pos = self.textCursor().position()
+        current_block = document.findBlock(cursor_pos)
+        data = current_block.userData()
+        highlighter = self._highlighter
+        if not isinstance(data, _SyntaxBlockData) or data.owner is not highlighter._owner:
             return []
-        cursor_pos = max(0, min(self.textCursor().position(), text_length))
+        if not data.events and not data.starts_in_tag:
+            return []
         radius = min(self.MAX_BRACKET_SCAN_CHARACTERS, 150_000)
         start = max(0, cursor_pos - radius)
-        end = min(text_length, cursor_pos + radius)
-        probe = QTextCursor(document)
-        probe.setPosition(start)
-        probe.setPosition(end, QTextCursor.MoveMode.KeepAnchor)
-        text = probe.selectedText().replace("\u2029", "\n")
-        local_pos = cursor_pos - start
-        tag_re = re.compile(r"<\s*(/?)\s*([A-Za-z_][\w:.-]*)\b[^<>]*?(/?)>")
-        tags = list(tag_re.finditer(text))
-        current_index = None
-        for index, match in enumerate(tags):
-            if match.start() <= local_pos <= match.end():
-                current_index = index
-                break
-        if current_index is None:
-            return []
-        current = tags[current_index]
-        raw_name = current.group(2)
-        name = raw_name.casefold() if self._language == "html" else raw_name
-        if current.group(3) or (
-            self._language == "html" and name in {
-                "area", "base", "br", "col", "embed", "hr", "img", "input",
-                "link", "meta", "param", "source", "track", "wbr",
-            }
-        ):
-            return []
-        is_closing = bool(current.group(1))
-        partner = None
-        depth = 1
-        if not is_closing:
-            for match in tags[current_index + 1:]:
-                candidate_name = match.group(2).casefold() if self._language == "html" else match.group(2)
-                if candidate_name != name or match.group(3):
-                    continue
-                if match.group(1):
-                    depth -= 1
-                    if depth == 0:
-                        partner = match
-                        break
-                else:
-                    depth += 1
-        else:
-            for match in reversed(tags[:current_index]):
-                candidate_name = match.group(2).casefold() if self._language == "html" else match.group(2)
-                if candidate_name != name or match.group(3):
-                    continue
-                if match.group(1):
-                    depth += 1
-                else:
-                    depth -= 1
-                    if depth == 0:
-                        partner = match
-                        break
-        if partner is None:
+        end = min(document.characterCount() - 1, cursor_pos + radius)
+        block = document.findBlock(start)
+        events = []
+        while block.isValid() and block.position() <= end:
+            data = block.userData()
+            if not isinstance(data, _SyntaxBlockData) or data.owner is not highlighter._owner:
+                return []  # highlighting is not ready; don't guess
+            for event in data.events:
+                position = block.position() + event.position
+                if start <= position <= end:
+                    events.append(TagEvent(position, event.kind, event.name, event.closing))
+            block = block.next()
+        pair = matching_tags(complete_tags(events), cursor_pos)
+        if pair is None:
             return []
         colors = EDITOR_COLOR_SCHEMES[self._color_scheme]
         selections: list[QTextEdit.ExtraSelection] = []
-        for match in (current, partner):
+        for tag in pair:
             selection = QTextEdit.ExtraSelection()
             selection.format.setBackground(QColor(colors["bracket_background"]))
             selection.format.setForeground(QColor(colors["bracket_foreground"]))
             selection.cursor = QTextCursor(document)
-            selection.cursor.setPosition(start + match.start())
-            selection.cursor.setPosition(
-                start + match.end(), QTextCursor.MoveMode.KeepAnchor
-            )
+            selection.cursor.setPosition(tag.start)
+            selection.cursor.setPosition(tag.end, QTextCursor.MoveMode.KeepAnchor)
             selections.append(selection)
         return selections
 

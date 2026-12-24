@@ -1,9 +1,19 @@
-# Timblee Pad 0.3.1
+# Timblee Pad 0.3.3
 
-0.3.1 is a narrow About-dialog corrective based directly on canonical Timblee Pad 0.3.0.
+Based on issued Timblee Pad 0.3.2. Library behaviour ported from the supplied
+Sheepy Pad 0.5.4 source.
 
-- Correct the tribute sentence from `to the work.` to `to the world.`.
-- Hyperlink only `Sheepy Pad` in the About framework attribution to `https://github.com/pythoine/sheepy-pad`.
-- Release identity advances to `0.3.1`.
-
-No editor, Library, Templates, Preview, file handling, routing, shortcuts, layout, appearance, packaging policy, dependency, metadata identity, or other runtime behaviour changes.
+- Persist embedded sidebar visibility separately from placement. F9 and ×
+  remember the choice across relaunches; explicit View placement shows the
+  selected sidebar.
+- F9 replaces Ctrl+L. Shift+F9 cycles Left Sidebar → Floating → Right Sidebar
+  → Floating → Left Sidebar. Both bindings use the same QAction objects in
+  the floating dialog; the next sidebar survives relaunch.
+- Start a Document remains sidebar-free; Library shortcuts retain the
+  existing active-document requirement.
+- Preserve the most recently saved sidebar preferences during unrelated
+  sequential saves from older windows.
+- Preserve the 0.3.2 syntax lexer, editor palettes, UI geometry, all other
+  shortcuts, identity and source-only packaging.
+- Public README changes confined to the authorised version, Library
+  visibility/cycle descriptions, shortcut table and preferences sentence.

@@ -14,7 +14,7 @@
 
 Timblee Pad is a lightweight standalone source editor for HTML, CSS and XML-family files. It edits ordinary source files directly and adds language-aware highlighting, indentation, templates, a reusable insertion Library, and focused browser preview without introducing a project database, embedded browser engine, language server, validator, or linter.
 
-Current release: **0.3.1**
+Current release: **0.3.3**
 
 Repository: <https://github.com/pythoine/timblee-pad>
 
@@ -137,9 +137,9 @@ Current built-in catalogues contain:
 - **Right Sidebar**;
 - **Floating Only**.
 
-The embedded sidebar uses a compact catalogue drop-down and a small close button. Closing a configured sidebar hides it only temporarily and does not rewrite the saved left/right placement. The floating Library retains the tabbed catalogue presentation and the custom/import/export controls.
+The embedded sidebar uses a compact catalogue drop-down and a small close button. Closing a configured sidebar saves its hidden state without changing the saved left/right placement. The chosen visibility is restored on launch when a document is active. The floating Library retains the tabbed catalogue presentation and the custom/import/export controls.
 
-`Ctrl+L` follows the saved placement: it shows or hides a configured left/right sidebar, or opens/closes the floating Library when **Floating Only** is selected.
+`F9` follows the saved placement: it shows or hides a configured left/right sidebar, or opens/closes the floating Library when **Floating Only** is selected. `Shift+F9` cycles Left Sidebar → Floating → Right Sidebar → Floating → Left Sidebar.
 
 Favourites are document-type aware. **Favourites** appears only when the active document type actually has one or more favourites; otherwise the Library defaults to **All**. Removing the last favourite while Favourites is selected returns the Library cleanly to All.
 
@@ -239,7 +239,8 @@ The source-portable application otherwise follows the host Qt appearance.
 | `F3` / `Shift+F3` | Next / Previous match |
 | `Ctrl+H` | Replace… |
 | `Ctrl+G` | Go To Line… |
-| `Ctrl+L` | Show / hide Library according to saved placement |
+| `F9` | Show / hide Library according to saved placement |
+| `Shift+F9` | Cycle Library Placement |
 | `F1` | Documentation |
 | `Ctrl+Q` | Exit |
 
@@ -306,7 +307,7 @@ Windows:
 %APPDATA%\brunonlinespace\TimbleePad\timbleepad.json
 ```
 
-Preferences include interface layout, menu presentation, word wrap, line numbers, status-bar visibility, Library placement/favourites, New-document defaults, custom templates/tags, drag-and-drop behavior, editor palette/font.
+Preferences include interface layout, menu presentation, word wrap, line numbers, status-bar visibility, Library placement/visibility/favourites, New-document defaults, custom templates/tags, drag-and-drop behavior, editor palette/font.
 
 Source documents remain ordinary HTML, CSS, or XML-family files and are never embedded into the configuration.
 

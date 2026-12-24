@@ -1,4 +1,4 @@
-# Timblee Pad 0.3.1
+# Timblee Pad 0.3.3
 
 **A lightweight source editor for HTML, CSS and XML.**
 
@@ -43,9 +43,9 @@ The Library follows the active document type:
 - CSS: 148 built-ins spanning selectors, layout, sizing, positioning, box model, typography, colour, media, motion, responsive rules, at-rules, variables, interaction, scrolling, tables and practical patterns.
 - XML: 94 built-ins covering the original generic XML set plus document/DTD/entity helpers, XML Schema (XSD) and XSLT constructs.
 
-**View → Library → Left Sidebar / Right Sidebar / Floating Only** controls placement. In sidebar mode the catalogue is selected from a compact drop-down instead of tabs. The sidebar keeps only Insert/Favourite controls; custom-tag and import/export buttons remain in the floating Library, while the Library menu provides Add/Remove/Import/Export commands. The small × button hides a configured sidebar without changing its saved left/right preference.
+**View → Library → Left Sidebar / Right Sidebar / Floating Only** controls placement. In sidebar mode the catalogue is selected from a compact drop-down instead of tabs. The sidebar keeps only Insert/Favourite controls; custom-tag and import/export buttons remain in the floating Library, while the Library menu provides Add/Remove/Import/Export commands. The small × button saves the hidden state of a configured sidebar without changing its saved left/right preference. The saved visibility is restored whenever a document is active, including on launch.
 
-**Ctrl+L** follows that saved placement: for Left/Right Sidebar it shows or hides that sidebar; for Floating Only it opens/closes the floating Library. The floating Library keeps its tabbed catalogue. Favourites is shown in the sidebar selector, floating tabs and Library menu only when the active document type has favourites; otherwise the Library defaults to All.
+**F9** follows that saved placement: for Left/Right Sidebar it shows or hides that sidebar persistently; for Floating Only it opens/closes the floating Library. **Shift+F9** cycles Left Sidebar → Floating → Right Sidebar → Floating → Left Sidebar, including from the focused floating dialog. The next side is saved across relaunches. The floating Library keeps its tabbed catalogue. Favourites is shown in the sidebar selector, floating tabs and Library menu only when the active document type has favourites; otherwise the Library defaults to All.
 
 ## Templates
 
@@ -78,7 +78,7 @@ Preview uses a small server bound only to `127.0.0.1` and opens an HTTP URL in t
 ## Portable source layout
 
 ```text
-Timblee-Pad-0.3.1-source/
+Timblee-Pad-0.3.3-source/
 ├── README.md
 ├── main.py
 ├── suite-pythoine-component.json

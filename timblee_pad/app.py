@@ -915,6 +915,9 @@ class TagLibraryDialog(QDialog):
         self.setWindowTitle(app_dialog_title("Library"))
         self.setWindowIcon(window.windowIcon())
         self.setModal(False)
+        # Reuse the main window's actions in the modeless floating Library.
+        self.addAction(window.library_action)
+        self.addAction(window.library_cycle_action)
         self.setMinimumSize(760, 540)
 
         layout = QVBoxLayout(self)
@@ -1011,6 +1014,7 @@ class TimbleePadWindow(QMainWindow):
         self.layout_mode = 1
         self.tag_library_sidebar_position = "disabled"
         self.tag_library_sidebar_hidden = False
+        self.tag_library_cycle_next_sidebar = "left"
         self.drop_open_mode = "active_window"
         self.dark_editor = True
         fixed = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
@@ -1080,6 +1084,9 @@ class TimbleePadWindow(QMainWindow):
         sidebar_position = loaded.get("tag_library_sidebar_position")
         if sidebar_position in ("disabled", "left", "right"):
             self.tag_library_sidebar_position = str(sidebar_position)
+        self.tag_library_sidebar_hidden = boolean_value("tag_library_sidebar_hidden", False)
+        if loaded.get("tag_library_cycle_next_sidebar") in ("left", "right"):
+            self.tag_library_cycle_next_sidebar = str(loaded["tag_library_cycle_next_sidebar"])
         if loaded.get("drop_open_mode") in ("active_window", "new_window"):
             self.drop_open_mode = str(loaded["drop_open_mode"])
         self.dark_editor = boolean_value("dark_editor", True)
@@ -1133,7 +1140,7 @@ class TimbleePadWindow(QMainWindow):
         if imported_legacy_preferences:
             self._save_preferences()
 
-    def _save_preferences(self) -> None:
+    def _save_preferences(self, *, sidebar_changed: bool = False) -> None:
         data = {
             "word_wrap": self.word_wrap,
             "show_line_numbers": self.show_line_numbers,
@@ -1141,6 +1148,8 @@ class TimbleePadWindow(QMainWindow):
             "use_app_menu": self.use_app_menu,
             "layout_mode": self.layout_mode,
             "tag_library_sidebar_position": self.tag_library_sidebar_position,
+            "tag_library_sidebar_hidden": self.tag_library_sidebar_hidden,
+            "tag_library_cycle_next_sidebar": self.tag_library_cycle_next_sidebar,
             "drop_open_mode": self.drop_open_mode,
             "dark_editor": self.dark_editor,
             "font_family": self.font_family,
@@ -1155,6 +1164,27 @@ class TimbleePadWindow(QMainWindow):
             "default_new_template": self.default_new_template,
             "custom_templates": serialise_custom_templates(self.custom_templates),
         }
+        # An unrelated save (including closing an older window) must not
+        # overwrite the user's most recently saved Library choices.
+        if not sidebar_changed:
+            try:
+                raw, _snapshot = read_regular_file(
+                    self.config_file, MAX_CONFIG_SIZE, follow_symlinks=False,
+                )
+                latest = json.loads(raw.decode("utf-8"))
+                if isinstance(latest, dict):
+                    position = latest.get("tag_library_sidebar_position")
+                    hidden = latest.get("tag_library_sidebar_hidden")
+                    next_side = latest.get("tag_library_cycle_next_sidebar")
+                    if position in ("disabled", "left", "right"):
+                        data["tag_library_sidebar_position"] = position
+                    if isinstance(hidden, bool):
+                        data["tag_library_sidebar_hidden"] = hidden
+                    if next_side in ("left", "right"):
+                        data["tag_library_cycle_next_sidebar"] = next_side
+            except (OSError, ValueError, TypeError, FileTooLargeError, UnsupportedFileError):
+                pass
+
         temporary: Path | None = None
         descriptor: int | None = None
         try:
@@ -1178,7 +1208,8 @@ class TimbleePadWindow(QMainWindow):
             temporary = None
             fsync_directory(self.config_file.parent)
         except OSError:
-            pass
+            if sidebar_changed:
+                self.show_status("Library preference could not be saved.")
         finally:
             if descriptor is not None:
                 try:
@@ -1844,7 +1875,13 @@ class TimbleePadWindow(QMainWindow):
             self.tags_menu,
             "Library...",
             self.toggle_library_visibility,
-            QKeySequence("Ctrl+L"),
+            QKeySequence("F9"),
+        )
+        self.library_cycle_action = self._add_action(
+            self.tags_menu,
+            "Cycle Library Placement",
+            self.cycle_library_position,
+            QKeySequence("Shift+F9"),
         )
         self.add_custom_tag_action = self._add_action(
             self.tags_menu,
@@ -2127,38 +2164,56 @@ class TimbleePadWindow(QMainWindow):
     def set_tag_library_sidebar_position(self, position: str) -> None:
         if position not in ("disabled", "left", "right"):
             return
+        if position == "disabled" and self.tag_library_sidebar_position in ("left", "right"):
+            self.tag_library_cycle_next_sidebar = (
+                "right" if self.tag_library_sidebar_position == "left" else "left"
+            )
         self.tag_library_sidebar_position = position
-        # Choosing a sidebar position is an explicit request to show it. The
-        # close button/Ctrl+L may hide it transiently without rewriting this
-        # saved preference, so the same side can be restored immediately.
+        # Explicit placement selection shows the selected sidebar.
         self.tag_library_sidebar_hidden = False
         for value, action in self.tag_library_sidebar_actions.items():
             action.blockSignals(True)
             action.setChecked(value == position)
             action.blockSignals(False)
         self._apply_tag_library_sidebar_position()
-        self._save_preferences()
+        self._save_preferences(sidebar_changed=True)
 
     def hide_tag_library_sidebar(self) -> None:
-        """Hide a configured sidebar without changing its saved side preference."""
+        """Persistently hide a configured sidebar without changing placement."""
+        self.set_tag_library_sidebar_hidden(True)
+
+    def set_tag_library_sidebar_hidden(self, hidden: bool) -> None:
         if self.tag_library_sidebar_position not in ("left", "right"):
             return
-        self.tag_library_sidebar_hidden = True
+        self.tag_library_sidebar_hidden = bool(hidden)
         self._apply_tag_library_sidebar_position()
+        self._save_preferences(sidebar_changed=True)
 
     def toggle_library_visibility(self) -> None:
         """Toggle Library UI according to the saved View → Library preference."""
         if not self.document_active:
             return
         if self.tag_library_sidebar_position in ("left", "right"):
-            self.tag_library_sidebar_hidden = not self.tag_library_sidebar_hidden
-            self._apply_tag_library_sidebar_position()
+            self.set_tag_library_sidebar_hidden(not self.tag_library_sidebar_hidden)
             return
 
         if self.tag_library_dialog is not None and self.tag_library_dialog.isVisible():
             self.tag_library_dialog.close()
             return
         self.show_tag_library()
+
+    def cycle_library_position(self) -> None:
+        """Cycle Left → Floating → Right → Floating → Left."""
+        if not self.document_active:
+            return
+        if self.tag_library_sidebar_position in ("left", "right"):
+            self.set_tag_library_sidebar_position("disabled")
+            self.show_tag_library()
+        else:
+            if self.tag_library_dialog is not None and self.tag_library_dialog.isVisible():
+                self.tag_library_dialog.close()
+                self.activateWindow()
+            self.set_tag_library_sidebar_position(self.tag_library_cycle_next_sidebar)
 
     def _apply_tag_library_sidebar_position(self) -> None:
         position = self.tag_library_sidebar_position
@@ -4307,6 +4362,7 @@ class TimbleePadWindow(QMainWindow):
         # insertion/favourite controls require an active document.
         self.tags_menu.setEnabled(True)
         self.library_action.setEnabled(has_document)
+        self.library_cycle_action.setEnabled(has_document)
         self.favourites_menu.setEnabled(has_document)
         html_mode = has_document and self.document_type == "html"
         for action in self.essential_tag_actions:

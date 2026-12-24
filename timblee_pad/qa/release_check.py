@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static release checks for Timblee Pad 0.3.1 About corrective."""
+"""Static release checks for Timblee Pad 0.3.3 Library corrective."""
 
 from __future__ import annotations
 
@@ -95,13 +95,13 @@ def main() -> int:
     require(main_source, "from timblee_pad import APP_NAME, APP_VERSION", "portable launcher")
     require(main_source, "from timblee_pad.app import main as gui_main", "portable launcher")
     require(init_source, 'APP_NAME = "Timblee Pad"', "package identity")
-    require(init_source, 'APP_VERSION = "0.3.1"', "package version")
+    require(init_source, 'APP_VERSION = "0.3.3"', "package version")
     component_path = PROJECT_ROOT / "suite-pythoine-component.json"
     if not component_path.is_file():
         fail("suite-pythoine-component.json is missing")
     import json
     component = json.loads(component_path.read_text(encoding="utf-8"))
-    if component.get("id") != "timblee-pad" or component.get("version") != "0.3.1":
+    if component.get("id") != "timblee-pad" or component.get("version") != "0.3.3":
         fail("Suite component identity/version mismatch")
     profile_namespace = runpy.run_path(str(PROGRAM_ROOT / "document_profiles.py"))
     expected_component_extensions = [
@@ -210,10 +210,15 @@ def main() -> int:
     require(app_source, '"new_window": "Opens on New Window"', "new-window drag/drop label")
     require(app_source, '"tag_library_sidebar_position": self.tag_library_sidebar_position', "sidebar preference")
     require(app_source, "if not self.sidebar_mode:", "sidebar-only compact control guard")
-    require(app_source, "def hide_tag_library_sidebar(self) -> None:", "transient sidebar close")
+    require(app_source, "def hide_tag_library_sidebar(self) -> None:", "persistent sidebar close")
     require(app_source, "def toggle_library_visibility(self) -> None:", "preference-aware Library toggle")
-    require(app_source, "self.tag_library_sidebar_hidden = False", "transient sidebar visibility state")
-    require(app_source, 'QKeySequence("Ctrl+L")', "Library Ctrl+L shortcut")
+    require(app_source, 'boolean_value("tag_library_sidebar_hidden", False)', "sidebar visibility preference load")
+    require(app_source, '"tag_library_sidebar_hidden": self.tag_library_sidebar_hidden', "sidebar visibility preference save")
+    require(app_source, '"tag_library_cycle_next_sidebar": self.tag_library_cycle_next_sidebar', "sidebar cycle preference save")
+    require(app_source, 'QKeySequence("F9")', "Library F9 shortcut")
+    require(app_source, 'QKeySequence("Shift+F9")', "Library placement cycle shortcut")
+    forbid(app_source, 'QKeySequence("Ctrl+L")', "retired Library shortcut")
+    require(app_source, "self.addAction(window.library_cycle_action)", "floating Library cycle action")
     require(app_source, 'QKeySequence("Ctrl+Shift+E")', "external-editor shortcut")
     require(app_source, 'QKeySequence("F2")', "rename shortcut")
     require(app_source, 'QKeySequence("Ctrl+Shift+D")', "duplicate-file shortcut")
@@ -353,10 +358,10 @@ def main() -> int:
     if not root_readme.is_file():
         fail("root README is missing")
     root_readme_text = root_readme.read_text(encoding="utf-8")
-    require(root_readme_text, "Current release: **0.3.1**", "root README current release")
+    require(root_readme_text, "Current release: **0.3.3**", "root README current release")
     require(root_readme_text, "Language-aware **Library** with 115 HTML/HTM", "root README HTML Library count")
-    require(root_readme_text, "screenshot-timblee-launcher.png", "root README launcher screenshot")
-    require(root_readme_text, "screenshot-timblee-editor.png", "root README editor screenshot")
+    require(root_readme_text, "pythoine/pythoine.github.io/main/screenshots/timblee-pad/launcher.png", "root README launcher screenshot")
+    require(root_readme_text, "pythoine/pythoine.github.io/main/screenshots/timblee-pad/editor.png", "root README editor screenshot")
     require(root_readme_text, "- Timblee Pad: <https://github.com/pythoine/timblee-pad>", "root README Timblee link")
     require(root_readme_text, "- Issues: <https://github.com/pythoine/timblee-pad/issues>", "root README Issues link")
     require(root_readme_text, "- Suite Pythoine: <https://github.com/pythoine/suite>", "root README Suite link")
@@ -384,6 +389,9 @@ def main() -> int:
         PROGRAM_ROOT / "qa/tests/test_release_contract.py",
         PROGRAM_ROOT / "qa/tests/test_embedded_tools.py",
         PROGRAM_ROOT / "qa/tests/test_audit_closure.py",
+        PROGRAM_ROOT / "qa/tests/test_syntax_lexer.py",
+        PROGRAM_ROOT / "qa/tests/test_library_visibility.py",
+        PROGRAM_ROOT / "syntax_lexer.py",
     ):
         if not required.is_file():
             fail(f"missing release file: {required.relative_to(PROJECT_ROOT)}")
@@ -447,7 +455,7 @@ def main() -> int:
         if manifest.get(relative) != digest:
             fail(f"source manifest digest mismatch: {relative}")
 
-    print("Timblee Pad 0.3.1 static release checks passed.")
+    print("Timblee Pad 0.3.3 static release checks passed.")
     return 0
 
 
